@@ -105,8 +105,9 @@ const initial: State = {
   phoneModelId: DEFAULT_PHONE_MODEL_ID,
   phoneScaleMode: DEFAULT_PHONE_SCALE_MODE,
   previewTab: "posts",
-  hydrated: false,
-  connectOpen: false,
+  // Start ready so a stalled IDB/HMR hydrate can never freeze the shell on "Loading workspace…".
+  hydrated: true,
+  connectOpen: true,
   profileEditOpen: false,
 };
 
@@ -158,7 +159,7 @@ export function useWorkspace(): State & Actions {
   const store = useStoreApi();
   const actions = useContext(ActionsCtx);
   if (!actions) throw new Error("WorkspaceProvider missing");
-  const state = useSyncExternalStore(store.subscribe, store.get, store.get);
+  const state = useSyncExternalStore(store.subscribe, store.get, () => initial);
   return { ...state, ...actions };
 }
 
@@ -193,41 +194,69 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [store]);
 
   useEffect(() => {
+    let cancelled = false;
+    const finishEmpty = () => {
+      if (cancelled || store.get().hydrated) return;
+      store.set({ hydrated: true, connectOpen: true });
+    };
+    // Never leave the shell on "Loading workspace..." if IDB stalls or throws.
+    const failSafe = window.setTimeout(finishEmpty, 2000);
+
     void (async () => {
-      const creds = await loadCredentials();
-      if (!creds) {
-        store.set({ hydrated: true, connectOpen: true });
-        return;
+      try {
+        const creds = await loadCredentials();
+        if (cancelled) return;
+        if (!creds) {
+          finishEmpty();
+          return;
+        }
+        const saved = await loadWorkspace(creds.username);
+        if (cancelled) return;
+        let snapshot: ProfileSnapshot | null = null;
+        try {
+          snapshot = saved?.snapshot ? applyManual(saved.snapshot, saved.manual ?? {}) : null;
+        } catch {
+          snapshot = saved?.snapshot ?? null;
+        }
+        store.set({
+          usernameInput: creds.username,
+          tokenInput: "",
+          username: creds.username,
+          token: creds.token,
+          snapshot,
+          manual: saved?.manual ?? {},
+          planned: saved?.planned ?? [],
+          gridOrder: saved?.gridOrder ?? null,
+          viewMode:
+            saved?.viewMode === "desktop" ||
+            saved?.viewMode === "macbook" ||
+            saved?.viewMode === "mobile" ||
+            saved?.viewMode === "bare" ?
+              saved.viewMode
+            : "mobile",
+          editMode: saved?.editMode ?? true,
+          sidebarOpen: saved?.sidebarOpen ?? true,
+          phoneModelId:
+            saved?.phoneModelId && isPhoneModelId(saved.phoneModelId) ?
+              getPhoneModel(saved.phoneModelId).id
+            : DEFAULT_PHONE_MODEL_ID,
+          phoneScaleMode: DEFAULT_PHONE_SCALE_MODE,
+          status: snapshot ? "ready" : "idle",
+          hydrated: true,
+          connectOpen: !snapshot,
+        });
+      } catch {
+        finishEmpty();
+      } finally {
+        window.clearTimeout(failSafe);
+        finishEmpty();
       }
-      const saved = await loadWorkspace(creds.username);
-      store.set({
-        usernameInput: creds.username,
-        tokenInput: "",
-        username: creds.username,
-        token: creds.token,
-        snapshot: saved?.snapshot ? applyManual(saved.snapshot, saved.manual) : null,
-        manual: saved?.manual ?? {},
-        planned: saved?.planned ?? [],
-        gridOrder: saved?.gridOrder ?? null,
-        viewMode:
-          saved?.viewMode === "desktop" ||
-          saved?.viewMode === "macbook" ||
-          saved?.viewMode === "mobile" ||
-          saved?.viewMode === "bare" ?
-            saved.viewMode
-          : "mobile",
-        editMode: saved?.editMode ?? true,
-        sidebarOpen: saved?.sidebarOpen ?? true,
-        phoneModelId:
-          saved?.phoneModelId && isPhoneModelId(saved.phoneModelId) ?
-            getPhoneModel(saved.phoneModelId).id
-          : DEFAULT_PHONE_MODEL_ID,
-        phoneScaleMode: DEFAULT_PHONE_SCALE_MODE,
-        status: saved?.snapshot ? "ready" : "idle",
-        hydrated: true,
-        connectOpen: !saved?.snapshot,
-      });
     })();
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(failSafe);
+    };
   }, [store]);
 
   const runImport = useCallback(

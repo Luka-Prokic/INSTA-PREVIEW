@@ -32,7 +32,7 @@ export function PreviewApp() {
           <div className={styles.previewArea}>
             {!hydrated ?
               <div className={styles.empty}>
-                <p className={styles.muted}>Loading workspace…</p>
+                <p className={styles.muted}>Loading workspace...</p>
               </div>
             : connectOpen && !snapshot ?
               <div className={styles.empty}>

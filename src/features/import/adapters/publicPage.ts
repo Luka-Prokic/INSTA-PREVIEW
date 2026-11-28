@@ -606,10 +606,17 @@ async function followSameHostRedirect(
 }
 
 export async function fetchPublicProfile(username: string): Promise<AdapterResult> {
+  const onCloud = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  // Datacenter IPs usually get an empty browser shell; try crawler UAs first there.
+  if (onCloud) {
+    const fromCrawler = await fetchViaCrawlerUa(username);
+    if (fromCrawler?.ok) return fromCrawler;
+  }
+
   const jar = new Map<string, string>();
   await warmSession(jar);
 
-  // Prefer the web JSON endpoint - same Connect UX, more resilient than HTML on cloud IPs.
+  // Prefer the web JSON endpoint - same Connect UX, more resilient than HTML on residential IPs.
   const fromApi = await fetchWebProfileInfo(username, jar);
   if (fromApi?.ok) return fromApi;
 
@@ -636,9 +643,10 @@ export async function fetchPublicProfile(username: string): Promise<AdapterResul
     if (parsed.ok) return parsed;
   }
 
-  // Cloud / datacenter IPs often get an empty browser shell; crawler UAs still get og + Relay JSON.
-  const fromCrawler = await fetchViaCrawlerUa(username);
-  if (fromCrawler?.ok) return fromCrawler;
+  if (!onCloud) {
+    const fromCrawler = await fetchViaCrawlerUa(username);
+    if (fromCrawler?.ok) return fromCrawler;
+  }
 
   if (parsed && !parsed.ok) return parsed;
   if (fromApi && !fromApi.ok) return fromApi;
@@ -657,7 +665,9 @@ export async function fetchPublicProfile(username: string): Promise<AdapterResul
     parsed ?? {
       adapter: "public",
       ok: false,
-      message: "Instagram returned no readable profile data.",
+      message: onCloud
+        ? "Instagram blocked this host. Try again from a local dev server, or use Edit profile / Blank grid."
+        : "Instagram returned no readable profile data.",
       fields: {},
     }
   );

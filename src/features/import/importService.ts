@@ -24,19 +24,43 @@ async function fetchGraph(username: string, token: string): Promise<AdapterResul
 }
 
 async function fetchPublic(username: string): Promise<AdapterResult> {
-  const res = await fetch(`/api/instagram/public?username=${encodeURIComponent(username)}`, {
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
-    return {
+  const paths = ["/api/instagram/public", "/api/instagram/edge"] as const;
+  let last: AdapterResult | null = null;
+  for (const path of paths) {
+    try {
+      const res = await fetch(`${path}?username=${encodeURIComponent(username)}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        last = {
+          adapter: "public",
+          ok: false,
+          message: body.error ?? `Request failed (${res.status})`,
+          fields: {},
+        };
+        continue;
+      }
+      const body = (await res.json()) as AdapterResult;
+      if (body.ok) return body;
+      last = body;
+    } catch (error) {
+      last = {
+        adapter: "public",
+        ok: false,
+        message: error instanceof Error ? error.message : "Public adapter failed.",
+        fields: {},
+      };
+    }
+  }
+  return (
+    last ?? {
       adapter: "public",
       ok: false,
-      message: body.error ?? `Request failed (${res.status})`,
+      message: "Public adapter failed.",
       fields: {},
-    };
-  }
-  return (await res.json()) as AdapterResult;
+    }
+  );
 }
 
 export type ImportOptions = {

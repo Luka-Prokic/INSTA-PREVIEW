@@ -27,9 +27,33 @@ export type PersistedWorkspace = {
 
 const key = (username: string) => `workspace:${username}`;
 
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = globalThis.setTimeout(() => reject(new Error("idb-timeout")), ms);
+    promise.then(
+      (v) => {
+        globalThis.clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        globalThis.clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
+
 export async function loadWorkspace(username: string): Promise<PersistedWorkspace | null> {
   if (typeof indexedDB === "undefined") return null;
-  return (await get<PersistedWorkspace>(key(username), getStore())) ?? null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return (await withTimeout(get<PersistedWorkspace>(key(username), getStore()), 2000)) ?? null;
+    } catch {
+      // HMR can leave idb-keyval's open() promise hung; drop the singleton and retry once.
+      store = null;
+    }
+  }
+  return null;
 }
 
 export async function saveWorkspace(data: PersistedWorkspace): Promise<void> {
