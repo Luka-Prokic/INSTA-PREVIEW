@@ -68,7 +68,7 @@
   opacity: 1;
 }
 
-/* Inactive chrome doesn't steal clicks — hit the slide to select. */
+/* Inactive chrome doesn't steal clicks - hit the slide to select. */
 .phoneSlot,
 .screenSlot,
 .bareSlot,

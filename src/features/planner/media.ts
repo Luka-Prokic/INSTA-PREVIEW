@@ -67,7 +67,7 @@ export function extractVideoFrame(file: File, timeSeconds = 0.1): Promise<{ blob
   });
 }
 
-/** object-position for a 3:4 cover crop given a focal point in 0–1 space. */
+/** object-position for a 3:4 cover crop given a focal point in 0-1 space. */
 export function focusToObjectPosition(focusX = 0.5, focusY = 0.5): string {
   return `${Math.round(focusX * 100)}% ${Math.round(focusY * 100)}%`;
 }

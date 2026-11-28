@@ -401,7 +401,7 @@
   cursor: pointer;
 }
 
-/* Full-screen dialogs — solid ConfirmDialog surface, not frosted sidebar cards. */
+/* Full-screen dialogs - solid ConfirmDialog surface, not frosted sidebar cards. */
 .modalBackdrop {
   position: fixed;
   inset: 0;

@@ -26,7 +26,7 @@
   block-size: 16px;
 }
 
-/* Decorative segment — the row button owns the click (CAKA SettingsForms). */
+/* Decorative segment - the row button owns the click (CAKA SettingsForms). */
 .segment {
   pointer-events: none;
   cursor: default;

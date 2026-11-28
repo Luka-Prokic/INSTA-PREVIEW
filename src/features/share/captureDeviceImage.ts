@@ -53,7 +53,7 @@ function canvasFromImage(img: HTMLImageElement): string | null {
     ctx.drawImage(img, 0, 0);
     return canvas.toDataURL("image/jpeg", 0.92);
   } catch {
-    // Tainted canvas (cross-origin without CORS) — caller falls back to fetch.
+    // Tainted canvas (cross-origin without CORS) - caller falls back to fetch.
     return null;
   }
 }
@@ -67,7 +67,7 @@ async function fetchToDataUrl(src: string): Promise<string | null> {
     const res = await fetch(fetchUrl);
     if (!res.ok) return null;
     const blob = await res.blob();
-    // IndexedDB / blob: responses often have an empty MIME — still encode them.
+    // IndexedDB / blob: responses often have an empty MIME - still encode them.
     if (blob.type && !blob.type.startsWith("image/") && blob.type !== "application/octet-stream") {
       return null;
     }
@@ -186,7 +186,7 @@ function revealFullDevice(root: HTMLElement, subject: HTMLElement): () => void {
     slot.style.overflow = "visible";
   }
 
-  // Desktop / MacBook: carousel CSS shrinks the panel to the viewport — force export size.
+  // Desktop / MacBook: carousel CSS shrinks the panel to the viewport - force export size.
   const panel = subject.querySelector<HTMLElement>("[data-capture-panel]");
   const kind = subject.getAttribute("data-capture-device");
   if (panel && kind) {
@@ -297,7 +297,7 @@ async function rasterizeFullDevice(subject: HTMLElement): Promise<string> {
       clone.style.height = `${captureH}px`;
     }
 
-    // Images are already data URLs — cacheBust must stay off (it mangled srcs and
+    // Images are already data URLs - cacheBust must stay off (it mangled srcs and
     // blanked posts / avatar / highlights).
     const dataUrl = await toPng(clone, {
       width,

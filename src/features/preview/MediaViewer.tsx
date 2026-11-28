@@ -315,7 +315,7 @@ export function MediaViewer({
     : item.kind === "carousel" ? "Post"
     : "Post";
 
-  /* —— Desktop web: same modal shell for posts, carousels, and reels —— */
+  /* -  Desktop web: same modal shell for posts, carousels, and reels -  */
   if (layout === "desktop") {
     return (
       <div
@@ -457,7 +457,7 @@ export function MediaViewer({
     );
   }
 
-  /* —— Mobile reel (vertical snap pager like the app) —— */
+  /* -  Mobile reel (vertical snap pager like the app) -  */
   if (reel) {
     const reelItems = items.filter(isReel);
     const reelIndex = Math.max(
@@ -484,7 +484,7 @@ export function MediaViewer({
     );
   }
 
-  /* —— Mobile post / carousel —— */
+  /* -  Mobile post / carousel -  */
   return (
     <div
       className={`ig ${styles.overlay}`}

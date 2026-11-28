@@ -12,10 +12,10 @@ export type PlannedItem = {
   /** Original file name, for the sidebar list. */
   name: string;
   createdAt: number;
-  /** Focal point for the 3:4 crop, as fractions of the image (0–1). Default center. */
+  /** Focal point for the 3:4 crop, as fractions of the image (0-1). Default center. */
   focusX: number;
   focusY: number;
-  /** Preview pin — counts toward the same 3-pin cap as published pins. */
+  /** Preview pin - counts toward the same 3-pin cap as published pins. */
   pinned?: boolean;
 };
 

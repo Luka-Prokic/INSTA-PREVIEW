@@ -289,13 +289,13 @@ function ItemOptionsMenu({
   );
 }
 
-/** Sidebar Content list — full DnD; order drives the preview grid. */
+/** Sidebar Content list - full DnD; order drives the preview grid. */
 export function PlannedList({
   variant = "list",
   onAdd,
 }: {
   variant?: "list" | "rail";
-  /** Rail only — add picker when the square isn’t in trash/confirm mode. */
+  /** Rail only - add picker when the square isn’t in trash/confirm mode. */
   onAdd?: () => void;
 }) {
   const { planned, snapshot, gridOrder, reorderGrid, removeGridItem } = useWorkspace();

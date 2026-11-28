@@ -168,9 +168,9 @@ export function DeviceCarousel({
   const viewportRef = useRef<HTMLDivElement>(null);
   const slideRefs = useRef(new Map<string, HTMLDivElement>());
   const didMount = useRef(false);
-  /** Selection came from belt scroll — don't auto-center via the active effect. */
+  /** Selection came from belt scroll - don't auto-center via the active effect. */
   const fromBelt = useRef(false);
-  /** True while we ease scrollLeft — ignore selection sync / don't restart. */
+  /** True while we ease scrollLeft - ignore selection sync / don't restart. */
   const centering = useRef(false);
   const centerRaf = useRef(0);
 
@@ -199,7 +199,7 @@ export function DeviceCarousel({
     centering.current = false;
   }, []);
 
-  /** Ease a slide to center — never jumps. */
+  /** Ease a slide to center - never jumps. */
   const scrollSlideToCenter = useCallback(
     (deviceId: PreviewDeviceId, instant = false) => {
       const viewport = viewportRef.current;
@@ -334,7 +334,7 @@ export function DeviceCarousel({
     };
 
     /**
-     * Horizontal only — never map vertical trackpad/wheel into the strip.
+     * Horizontal only - never map vertical trackpad/wheel into the strip.
      * Shift+vertical is the mouse shortcut for horizontal scroll.
      */
     const onWheel = (event: WheelEvent) => {

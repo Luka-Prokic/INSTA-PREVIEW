@@ -34,7 +34,7 @@ export function Stats({
           className={[styles.stat, desktop ? styles.statDesktop : ""].filter(Boolean).join(" ")}
         >
           <span className={styles.value}>
-            {item.value === undefined ? "—" : formatCount(item.value, item.approx)}
+            {item.value === undefined ? "-" : formatCount(item.value, item.approx)}
           </span>
           <span className={styles.label}>{item.label}</span>
         </div>

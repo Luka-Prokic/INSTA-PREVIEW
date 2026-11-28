@@ -412,7 +412,7 @@
   overflow: hidden;
 }
 
-/* Desktop dialog — shared by post + reel */
+/* Desktop dialog - shared by post + reel */
 .dialog {
   display: grid;
   grid-template-columns: minmax(0, auto) 340px;

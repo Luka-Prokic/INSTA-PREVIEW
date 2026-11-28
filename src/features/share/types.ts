@@ -2,7 +2,7 @@ import type { ProfileSnapshot } from "@/features/import/types";
 import type { PlannedItem, ViewMode } from "@/features/planner/types";
 import type { PhoneModelId, PhoneScaleMode } from "@/features/preview/devices";
 
-/** Portable plan snapshot for a public share link — thumbnails only, never tokens. */
+/** Portable plan snapshot for a public share link - thumbnails only, never tokens. */
 export type SharedPlan = {
   id: string;
   createdAt: number;

@@ -1,4 +1,4 @@
-/** Optional Vercel Blob — avoided as a static import so local builds work without the package. */
+/** Optional Vercel Blob - avoided as a static import so local builds work without the package. */
 
 export type VercelBlobMod = {
   put: (

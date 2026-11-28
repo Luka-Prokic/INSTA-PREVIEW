@@ -18,7 +18,7 @@ export function SettingsCards({ children }: { children: ReactNode }) {
         if (!node.hasAttribute("data-tilt")) node.setAttribute("data-tilt", "");
       });
       root.querySelectorAll(`.${styles.row}`).forEach((node) => {
-        // Static rows host their own controls (e.g. FlipToggle) — don't steal clicks.
+        // Static rows host their own controls (e.g. FlipToggle) - don't steal clicks.
         if (styles.rowStatic && node.classList.contains(styles.rowStatic)) {
           node.removeAttribute("data-spot");
           return;

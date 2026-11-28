@@ -21,7 +21,7 @@ export function AddMediaModal({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** File already chosen (picker / app-wide drop) — skip the empty upload step. */
+  /** File already chosen (picker / app-wide drop) - skip the empty upload step. */
   seed?: { file: File; kindHint?: Kind } | null;
 }) {
   const { addPlanned } = useWorkspace();
@@ -111,7 +111,7 @@ export function AddMediaModal({
     }
   }, []);
 
-  // Seed from picker / whole-app drop — load as soon as the dialog mounts.
+  // Seed from picker / whole-app drop - load as soon as the dialog mounts.
   useEffect(() => {
     if (!presence.mounted || !seed?.file) return;
     if (seedHandled.current === seed.file) return;

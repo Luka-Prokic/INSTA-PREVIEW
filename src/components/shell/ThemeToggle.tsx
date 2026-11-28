@@ -7,7 +7,7 @@ import flip from "./FlipToggle.module.css";
 import styles from "./Shell.module.css";
 import themeStyles from "./ThemeToggle.module.css";
 
-/** CAKA-CMS Appearance “Theme” row — Light / Dark segment at the sidebar foot. */
+/** CAKA-CMS Appearance “Theme” row - Light / Dark segment at the sidebar foot. */
 export function ThemeToggle() {
   const [theme, setTheme] = useState<AdminTheme>("light");
   const [ready, setReady] = useState(false);

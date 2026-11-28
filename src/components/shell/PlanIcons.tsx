@@ -1,4 +1,4 @@
-/** Two-line menu mark (Lavanda `IconMenu` — minimal =). */
+/** Two-line menu mark (Lavanda `IconMenu` - minimal =). */
 export function MenuEqualsIcon() {
   return (
     <svg
@@ -16,7 +16,7 @@ export function MenuEqualsIcon() {
   );
 }
 
-/** Ionicons trash-outline (MIT) — rail delete drop target. */
+/** Ionicons trash-outline (MIT) - rail delete drop target. */
 export function TrashIcon() {
   return (
     <svg
@@ -36,7 +36,7 @@ export function TrashIcon() {
   );
 }
 
-/** Ionicons remove-outline — second-step remove confirm. */
+/** Ionicons remove-outline - second-step remove confirm. */
 export function RemoveIcon() {
   return (
     <svg

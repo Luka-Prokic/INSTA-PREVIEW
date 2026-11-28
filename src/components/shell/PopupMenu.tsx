@@ -19,7 +19,7 @@ export type PopupAnchor = {
   right?: number;
 };
 
-/** Same measured-height popup used by Share — height locks to inner content. */
+/** Same measured-height popup used by Share - height locks to inner content. */
 export function PopupMenu({
   open,
   onClose,

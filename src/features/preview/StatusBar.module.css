@@ -11,7 +11,7 @@
   pointer-events: none;
 }
 
-/* Dynamic Island — pin content to the island’s vertical center (~29.5px) */
+/* Dynamic Island - pin content to the island’s vertical center (~29.5px) */
 .bar[data-face="island"] {
   padding: 0 26px;
   align-items: start;
@@ -23,7 +23,7 @@
   margin-top: 20px;
 }
 
-/* Notch — sit in the ears under the notch lip */
+/* Notch - sit in the ears under the notch lip */
 .bar[data-face="notch"] {
   padding: 0 22px 8px;
   align-items: end;

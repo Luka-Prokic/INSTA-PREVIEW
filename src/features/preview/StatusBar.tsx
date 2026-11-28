@@ -13,7 +13,7 @@ function Cellular() {
   );
 }
 
-/** iOS Wi-Fi — three arcs + dot (stroke, not filled wedges). */
+/** iOS Wi-Fi - three arcs + dot (stroke, not filled wedges). */
 function Wifi() {
   return (
     <svg className={styles.icon} width="16" height="12" viewBox="0 0 16 12" aria-hidden>
@@ -43,7 +43,7 @@ function Wifi() {
   );
 }
 
-/** iOS battery — outline + 100% fill + tip. */
+/** iOS battery - outline + 100% fill + tip. */
 function Battery() {
   return (
     <svg className={styles.icon} width="27" height="13" viewBox="0 0 27 13" aria-hidden>

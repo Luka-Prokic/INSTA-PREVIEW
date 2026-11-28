@@ -4,9 +4,9 @@ GRID is a **public** browser grid builder. Anyone can enter a public Instagram `
 
 Every field in a `ProfileSnapshot` carries a status:
 
-- `ok` – returned by an adapter
-- `manual` – entered in **Edit profile**
-- `unavailable` – no adapter could provide it
+- `ok` - returned by an adapter
+- `manual` - entered in **Edit profile**
+- `unavailable` - no adapter could provide it
 
 Adapters run in order and merge per field: **Graph API (if token) → Public page → Manual**.
 
@@ -14,7 +14,7 @@ Adapters run in order and merge per field: **Graph API (if token) → Public pag
 
 | Field | Instagram Login API (own account + token) | Public page (username only) | Manual |
 | --- | --- | --- | --- |
-| Username | yes | yes | – |
+| Username | yes | yes | - |
 | Display name | yes (`name`) | yes | yes |
 | Profile picture | yes (`profile_picture_url`) | yes (when embedded) | yes |
 | Bio | yes (`biography`) | yes | yes |
@@ -36,7 +36,7 @@ Adapters run in order and merge per field: **Graph API (if token) → Public pag
 The server warms a short Instagram session (cookies), then fetches `instagram.com/{username}` and parses embedded profile/media JSON. This is **best-effort**:
 
 - Private accounts will not load.
-- Cold requests often get an empty soft-404 shell; with cookies most public profiles return og/meta + JSON. Instagram can still throttle or block the server IP — you’ll see an error; retry, use **Edit profile**, or start a blank grid.
+- Cold requests often get an empty soft-404 shell; with cookies most public profiles return og/meta + JSON. Instagram can still throttle or block the server IP - you’ll see an error; retry, use **Edit profile**, or start a blank grid.
 - Graph cannot fetch arbitrary other people’s profiles; only the public adapter can try that.
 
 ## Optional: access token (your own account)
@@ -47,7 +47,7 @@ Meta’s Graph API returns **only the token owner** (`/me`). Use a token when yo
 2. My Apps → Create App → add **Instagram** → **Generate token** for your account. Official steps: [Get started](https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-instagram-login/get-started).
 3. In GRID, open Connect → **Advanced** → paste the token with your `@username` → **Load profile**.
 
-Do **not** use Meta Business Suite → Business assets → Apps for this — that is a different product surface.
+Do **not** use Meta Business Suite → Business assets → Apps for this - that is a different product surface.
 
 Refresh a long-lived token before expiry (any time after 24 h):
 

@@ -301,7 +301,7 @@ function emptyShellMessage(html: string): string {
     html.includes("show_lox_redesigned_404_page") ||
     /Page Not Found/i.test(html)
   ) {
-    return "Instagram blocked the request (soft 404). The profile may still be public in a browser — try again, or use Edit profile.";
+    return "Instagram blocked the request (soft 404). The profile may still be public in a browser - try again, or use Edit profile.";
   }
   if (/log\s*in|not-logged-in|loginPage/i.test(html)) {
     return "Instagram showed a login page instead of the profile.";
@@ -309,7 +309,7 @@ function emptyShellMessage(html: string): string {
   return "Instagram returned no readable profile data.";
 }
 
-/** Instagram login / soft-404 shells often ship a brand glyph as og:image — not a profile. */
+/** Instagram login / soft-404 shells often ship a brand glyph as og:image - not a profile. */
 function isBrandAvatar(url: string): boolean {
   const u = url.toLowerCase();
   return (
@@ -321,7 +321,7 @@ function isBrandAvatar(url: string): boolean {
 }
 
 /**
- * Real profile signal — avatar-only brand placeholders or `verified: false` alone
+ * Real profile signal - avatar-only brand placeholders or `verified: false` alone
  * must not count as a successful import (that produced empty “Connected” shells on Vercel).
  */
 export function fieldsLookLikeProfile(fields: AdapterResult["fields"]): boolean {
@@ -460,7 +460,7 @@ async function warmSession(jar: Map<string, string>) {
       await home.text().catch(() => undefined);
     }
   } catch {
-    // Proceed without cookies — parse may still work occasionally.
+    // Proceed without cookies - parse may still work occasionally.
   }
 }
 
@@ -501,7 +501,7 @@ function adapterFromUser(user: Json, username: string): AdapterResult {
     (Array.isArray(user.bio_links) && isObj(user.bio_links[0]) ? str(user.bio_links[0].url) : undefined);
   set("website", link);
   set("category", str(user.category_name) ?? str(user.category));
-  // Don't set verified alone — a stub `{ is_verified: false }` must not look like a load.
+  // Don't set verified alone - a stub `{ is_verified: false }` must not look like a load.
   if (user.is_verified === true) set("verified", true);
   set("followers", count(user.edge_followed_by) ?? num(user.follower_count));
   set("following", count(user.edge_follow) ?? num(user.following_count));
@@ -574,7 +574,7 @@ export async function fetchPublicProfile(username: string): Promise<AdapterResul
   const jar = new Map<string, string>();
   await warmSession(jar);
 
-  // Prefer the web JSON endpoint — same Connect UX, more resilient than HTML on cloud IPs.
+  // Prefer the web JSON endpoint - same Connect UX, more resilient than HTML on cloud IPs.
   const fromApi = await fetchWebProfileInfo(username, jar);
   if (fromApi?.ok) return fromApi;
 

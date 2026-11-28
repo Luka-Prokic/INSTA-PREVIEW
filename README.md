@@ -12,9 +12,9 @@ pnpm dev
 Open [http://localhost:3000](http://localhost:3000) (or the port shown in the terminal).
 
 1. Click **Connect profile**
-2. Enter a public `@username` and **Load profile** — or use **Plan without API** / **Edit profile** for manual fields
+2. Enter a public `@username` and **Load profile** - or use **Plan without API** / **Edit profile** for manual fields
 3. Optionally paste an access token under **Advanced** for a fuller own-account Graph import ([docs/IMPORT.md](docs/IMPORT.md))
-4. Add planned posts/Reels in the sidebar — Mobile and Desktop previews update locally
+4. Add planned posts/Reels in the sidebar - Mobile and Desktop previews update locally
 
 ## Stack
 
@@ -29,7 +29,7 @@ Open [http://localhost:3000](http://localhost:3000) (or the port shown in the te
 
 1. Push the repo and import the project in Vercel (**Framework: Next.js**, **Install: pnpm**).
 2. Create a **Blob** store on the project so share links work (`BLOB_READ_WRITE_TOKEN` is set for you).
-3. Do **not** set `INSTAGRAM_TOKENS` for multi-user hosting — public username import needs no server token; optional visitor tokens stay in the browser.
+3. Do **not** set `INSTAGRAM_TOKENS` for multi-user hosting - public username import needs no server token; optional visitor tokens stay in the browser.
 4. Deploy, then smoke-test: connect a profile → add content → **Copy share link** → open the public share URL.
 
 Public Instagram scraping is best-effort from Vercel IPs (throttling / soft blocks). Use **Edit profile** / manual planning, or a Graph token for your own Business/Creator account, when import fails. Details: [docs/IMPORT.md](docs/IMPORT.md).

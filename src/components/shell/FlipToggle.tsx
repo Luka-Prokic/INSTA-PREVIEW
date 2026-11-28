@@ -5,7 +5,7 @@ import styles from "./FlipToggle.module.css";
 
 type Option = { value: string; label: string };
 
-/** Whole-control flip (CAKA-CMS Theme / ModeTabs pattern) — click anywhere to switch. */
+/** Whole-control flip (CAKA-CMS Theme / ModeTabs pattern) - click anywhere to switch. */
 export function FlipToggle({
   value,
   options,

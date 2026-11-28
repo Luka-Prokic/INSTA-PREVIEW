@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid share payload." }, { status: 400 });
   }
 
-  // Hard cap — data URLs can get large; reject runaway payloads.
+  // Hard cap - data URLs can get large; reject runaway payloads.
   const raw = JSON.stringify(json);
   if (raw.length > 12_000_000) {
     return NextResponse.json({ error: "Share is too large. Try fewer posts." }, { status: 413 });

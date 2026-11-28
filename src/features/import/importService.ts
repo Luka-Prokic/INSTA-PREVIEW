@@ -75,7 +75,7 @@ export async function importProfile(
   }
 
   if (results.length === 0) {
-    throw new Error("Nothing to import — enable public import or paste an access token.");
+    throw new Error("Nothing to import - enable public import or paste an access token.");
   }
 
   let snapshot = mergeAdapterResults(username, results);

@@ -33,7 +33,7 @@ export function reconcileGridOrder(
 
 /**
  * Instagram-like default: up to 3 pinned (published + planned), then planned, then published.
- * Custom `order` reorders within the pinned block and within the unpinned block only —
+ * Custom `order` reorders within the pinned block and within the unpinned block only  - 
  * pins always stay at the top.
  */
 export function mergeGrid(

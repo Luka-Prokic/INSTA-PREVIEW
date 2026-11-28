@@ -184,7 +184,7 @@ export function MobileProfile({
   onTabChange: (tab: PreviewTab) => void;
   phoneModelId?: PhoneModelId;
   phoneScaleMode?: PhoneScaleMode;
-  /** `slide` — framed phone in carousel; `bare` — frameless; `stage` — standalone */
+  /** `slide` - framed phone in carousel; `bare` - frameless; `stage` - standalone */
   variant?: "stage" | "slide" | "bare";
   gridOrder?: string[] | null;
 }) {

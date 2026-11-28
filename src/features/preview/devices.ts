@@ -1,5 +1,5 @@
 /**
- * iPhone catalog — logical screen points from Apple + body mm from Apple tech specs.
+ * iPhone catalog - logical screen points from Apple + body mm from Apple tech specs.
  * Chassis bezels are derived so the outer silhouette matches the real body aspect ratio.
  */
 
@@ -23,7 +23,7 @@ type PhoneModelInput = {
   /** Logical CSS points @1x */
   screenW: number;
   screenH: number;
-  /** Marketing display diagonal (inches) — used to size the active panel */
+  /** Marketing display diagonal (inches) - used to size the active panel */
   diagonalIn: number;
   /** Apple body width / height (mm) */
   bodyWmm: number;
@@ -80,7 +80,7 @@ const KNOWN_PANELS: readonly { w: number; h: number; inches: number }[] = [
   { w: 6016, h: 3384, inches: 32.0 }, // Pro Display XDR
 ];
 
-/** Typical Retina laptop CSS px/in — safe default when the panel isn't recognized. */
+/** Typical Retina laptop CSS px/in - safe default when the panel isn't recognized. */
 const DEFAULT_LIFE_CSS_PX_PER_IN = 126;
 
 function panelWidthMm(panel: { w: number; h: number; inches: number }): number {
@@ -92,7 +92,7 @@ function panelWidthMm(panel: { w: number; h: number; inches: number }): number {
 /**
  * CSS px per physical mm for life-size “Real”.
  * Matches `screen` CSS size to a known panel at common scale factors (Default /
- * More Space), then uses cssWidth / physicalWidthMm — never the inflated 180dpi
+ * More Space), then uses cssWidth / physicalWidthMm - never the inflated 180dpi
  * fallback that made phones larger than life.
  */
 export function lifeSizeCssPxPerMm(): number {
@@ -184,7 +184,7 @@ function buildModel(input: PhoneModelInput): PhoneModel {
 }
 
 /**
- * Button values here are fractions of body height (0–1), converted in buildModel.
+ * Button values here are fractions of body height (0-1), converted in buildModel.
  * Specs: Apple Support + iosref logical resolutions.
  */
 const PHONE_INPUTS: readonly PhoneModelInput[] = [

@@ -39,7 +39,7 @@ function igGlyph(
   );
 }
 
-/** Instagram profile Posts tab — 9 rounded tiles (fill) / hollow cells (outline) */
+/** Instagram profile Posts tab - 9 rounded tiles (fill) / hollow cells (outline) */
 export function GridIcon(props: IconProps) {
   if (props.filled) {
     return igGlyph(
@@ -63,7 +63,7 @@ export function GridIcon(props: IconProps) {
   );
 }
 
-/** Instagram profile Reels tab — rounded square + play */
+/** Instagram profile Reels tab - rounded square + play */
 export function ReelsIcon(props: IconProps) {
   if (props.filled) {
     return igGlyph(
@@ -77,7 +77,7 @@ export function ReelsIcon(props: IconProps) {
   );
 }
 
-/** Instagram profile Tagged tab — person in photo frame */
+/** Instagram profile Tagged tab - person in photo frame */
 export function TaggedIcon(props: IconProps) {
   if (props.filled) {
     return igGlyph(
@@ -200,7 +200,7 @@ export function CreateIcon(props: IconProps) {
   );
 }
 
-/** Ionicons heart (MIT) — outline by default, filled when `filled`. */
+/** Ionicons heart (MIT) - outline by default, filled when `filled`. */
 export function HeartIcon(props: IconProps) {
   const { size = 24, filled, ...rest } = props;
   if (filled) {

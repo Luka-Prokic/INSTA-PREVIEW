@@ -495,7 +495,7 @@ export function ManualImportModal({
                     </ul>
                   </SortableContext>
                 </DndContext>
-              : <p className={editStyles.highlightEmpty}>No highlights yet — add as many as you need below.</p>
+              : <p className={editStyles.highlightEmpty}>No highlights yet - add as many as you need below.</p>
               }
 
               <div className={editStyles.highlightDraft}>

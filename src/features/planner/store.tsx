@@ -484,7 +484,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const setItemPinned = useCallback(
     (id: string, pinned: boolean) => {
       const { planned, manual, snapshot } = store.get();
-      // Newest first. Pinning a 4th drops the oldest (end of the list) — FIFO.
+      // Newest first. Pinning a 4th drops the oldest (end of the list) - FIFO.
       let ids = seedPinnedIds().filter((x) => x !== id);
       if (pinned) {
         ids = [id, ...ids];

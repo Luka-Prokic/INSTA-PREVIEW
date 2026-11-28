@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
   return {
     title: `@${plan.username} · shared plan`,
-    description: `Preview a shared Instagram plan for @${plan.username}. Device switching only — no API access.`,
+    description: `Preview a shared Instagram plan for @${plan.username}. Device switching only - no API access.`,
   };
 }
 

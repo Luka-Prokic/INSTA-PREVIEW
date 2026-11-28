@@ -1,4 +1,4 @@
-/* —— Monitor: true 16:9 —— */
+/* -  Monitor: true 16:9 -  */
 .monitor {
   display: flex;
   flex-direction: column;
@@ -54,7 +54,7 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
-/* —— MacBook: true 16:10 —— */
+/* -  MacBook: true 16:10 -  */
 .macbook {
   display: flex;
   flex-direction: column;
