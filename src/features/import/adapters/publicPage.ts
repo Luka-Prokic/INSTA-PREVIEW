@@ -16,6 +16,12 @@ const count = (v: unknown) => (isObj(v) ? num(v.count) : num(v));
 const BROWSER_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
+/** Crawler UAs still receive og/meta + embedded profile JSON when browser UAs get a soft-404 shell (common on cloud IPs). */
+const CRAWLER_UAS = [
+  "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+  "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+] as const;
+
 function decodeEntities(s: string): string {
   return s
     .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
@@ -182,11 +188,12 @@ function extractMedia(blobs: unknown[], user: Json): PublishedMedia[] | undefine
   }
 
   // Fallback: collect Polaris media nodes scattered in the Relay payload.
+  // Crawler HTML often ships display_uri + pk without shortcode/code.
   const loose: PublishedMedia[] = [];
   for (const blob of blobs) {
     for (const obj of walk(blob)) {
-      if (!obj.__isXIGPolarisMedia && !str(obj.display_uri)) continue;
-      if (!str(obj.code) && !str(obj.shortcode)) continue;
+      if (!str(obj.display_uri) && !obj.__isXIGPolarisMedia) continue;
+      if (!str(obj.pk) && !str(obj.id) && !str(obj.code) && !str(obj.shortcode)) continue;
       const item = mediaFromNode(obj);
       if (!item || seen.has(item.id)) continue;
       seen.add(item.id);
@@ -296,14 +303,14 @@ function fromMeta(html: string, username: string): AdapterResult["fields"] {
 }
 
 function emptyShellMessage(html: string): string {
-  if (
-    html.includes("httpErrorPage") ||
+  // `httpErrorPage` appears in Instagram's JS bundles even on real profiles - do not key off it alone.
+  const soft404 =
     html.includes("show_lox_redesigned_404_page") ||
-    /Page Not Found/i.test(html)
-  ) {
-    return "Instagram blocked the request (soft 404). The profile may still be public in a browser - try again, or use Edit profile.";
+    (/Page Not Found/i.test(html) && !meta(html, "og:title"));
+  if (soft404) {
+    return "Instagram blocked the request (soft 404). The profile may still be public in a browser. Try again, or use Edit profile.";
   }
-  if (/log\s*in|not-logged-in|loginPage/i.test(html)) {
+  if (/log\s*in|not-logged-in|loginPage/i.test(html) && !meta(html, "og:title")) {
     return "Instagram showed a login page instead of the profile.";
   }
   return "Instagram returned no readable profile data.";
@@ -464,11 +471,33 @@ async function warmSession(jar: Map<string, string>) {
   }
 }
 
-async function fetchProfileHtml(username: string, jar: Map<string, string>): Promise<Response> {
-  return igGet(`https://www.instagram.com/${encodeURIComponent(username)}/`, jar, {
-    Referer: "https://www.instagram.com/",
-    "Sec-Fetch-Site": "same-origin",
-  });
+async function fetchProfileHtml(
+  username: string,
+  jar: Map<string, string>,
+  ua: string = BROWSER_UA,
+): Promise<Response> {
+  const isCrawler = ua !== BROWSER_UA;
+  const extra: Record<string, string> = {
+    "User-Agent": ua,
+    "Sec-Fetch-Site": isCrawler ? "none" : "same-origin",
+  };
+  if (!isCrawler) extra.Referer = "https://www.instagram.com/";
+  return igGet(`https://www.instagram.com/${encodeURIComponent(username)}/`, jar, extra);
+}
+
+async function fetchViaCrawlerUa(username: string): Promise<AdapterResult | null> {
+  for (const ua of CRAWLER_UAS) {
+    try {
+      const jar = new Map<string, string>();
+      const res = await followSameHostRedirect(await fetchProfileHtml(username, jar, ua), jar, ua);
+      if (!res.ok) continue;
+      const parsed = parsePublicProfileHtml(await res.text(), username);
+      if (parsed.ok) return parsed;
+    } catch {
+      // try next crawler UA
+    }
+  }
+  return null;
 }
 
 /** Pairings that still unlock logged-out `web_profile_info` more often than raw HTML. */
@@ -558,16 +587,22 @@ async function fetchWebProfileInfo(
   return null;
 }
 
-async function followSameHostRedirect(res: Response, jar: Map<string, string>): Promise<Response> {
+async function followSameHostRedirect(
+  res: Response,
+  jar: Map<string, string>,
+  ua: string = BROWSER_UA,
+): Promise<Response> {
   if (res.status < 300 || res.status >= 400) return res;
   const loc = res.headers.get("location");
   if (!loc) return res;
   const next = new URL(loc, "https://www.instagram.com/");
   if (!next.hostname.endsWith("instagram.com")) return res;
-  return igGet(next.href, jar, {
-    Referer: "https://www.instagram.com/",
-    "Sec-Fetch-Site": "same-origin",
-  });
+  const extra: Record<string, string> = {
+    "User-Agent": ua,
+    "Sec-Fetch-Site": ua === BROWSER_UA ? "same-origin" : "none",
+  };
+  if (ua === BROWSER_UA) extra.Referer = "https://www.instagram.com/";
+  return igGet(next.href, jar, extra);
 }
 
 export async function fetchPublicProfile(username: string): Promise<AdapterResult> {
@@ -600,6 +635,10 @@ export async function fetchPublicProfile(username: string): Promise<AdapterResul
     parsed = parsePublicProfileHtml(await res.text(), username);
     if (parsed.ok) return parsed;
   }
+
+  // Cloud / datacenter IPs often get an empty browser shell; crawler UAs still get og + Relay JSON.
+  const fromCrawler = await fetchViaCrawlerUa(username);
+  if (fromCrawler?.ok) return fromCrawler;
 
   if (parsed && !parsed.ok) return parsed;
   if (fromApi && !fromApi.ok) return fromApi;

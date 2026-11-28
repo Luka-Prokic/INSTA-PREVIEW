@@ -90,8 +90,8 @@ export async function importProfile(
       .join(" · ");
     throw new Error(
       detail
-        ? `Couldn’t load @${username}. ${detail}`
-        : `Couldn’t load @${username}. The profile may be private, or Instagram blocked the request.`,
+        ? `Couldn't load @${username}. ${detail}`
+        : `Couldn't load @${username}. The profile may be private, or Instagram blocked the request.`,
     );
   }
 
