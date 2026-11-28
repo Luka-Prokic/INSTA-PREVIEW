@@ -1,5 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { parsePublicProfileHtml } from "@/features/import/adapters/publicPage";
+import {
+  fetchWebProfileInfoPublic,
+  mediaFieldCount,
+  mergePublicResults,
+  parsePublicProfileHtml,
+} from "@/features/import/adapters/publicPage";
 import type { AdapterResult } from "@/features/import/types";
 import { normalizeUsername } from "@/features/import/username";
 
@@ -15,6 +20,7 @@ const CRAWLER_UAS = [
 /**
  * Edge runtime + crawler UAs. On some Vercel deployments this egress path still
  * receives og/meta + Relay JSON when the Node serverless IP is soft-404'd.
+ * Meta-only hits are enriched with web_profile_info when possible (for the grid).
  */
 export async function GET(request: NextRequest) {
   const username = normalizeUsername(request.nextUrl.searchParams.get("username") ?? "");
@@ -25,7 +31,6 @@ export async function GET(request: NextRequest) {
   let last: AdapterResult | null = null;
   let best: AdapterResult | null = null;
 
-  // Two passes - Instagram's Edge answers flip between login shell and real profile HTML.
   for (let pass = 0; pass < 2; pass++) {
     for (const ua of CRAWLER_UAS) {
       try {
@@ -43,17 +48,23 @@ export async function GET(request: NextRequest) {
           last = parsed;
           continue;
         }
-        const media =
-          parsed.fields.media?.status === "ok" && Array.isArray(parsed.fields.media.value)
-            ? parsed.fields.media.value.length
-            : 0;
-        if (media > 0) return NextResponse.json(parsed);
+        if (mediaFieldCount(parsed) > 0) return NextResponse.json(parsed);
         best = parsed;
       } catch {
         // try next UA / pass
       }
     }
-    if (best?.ok) return NextResponse.json(best);
+  }
+
+  // Crawler pages on cloud IPs often ship og/meta without timeline media - try JSON API.
+  try {
+    const fromApi = await fetchWebProfileInfoPublic(username);
+    if (fromApi?.ok) {
+      if (best?.ok) return NextResponse.json(mergePublicResults(best, fromApi));
+      return NextResponse.json(fromApi);
+    }
+  } catch {
+    // keep best meta-only result
   }
 
   const result: AdapterResult = best ?? last ?? {

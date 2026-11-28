@@ -512,7 +512,7 @@ const WEB_PROFILE_ATTEMPTS: { appId: string; ua: string }[] = [
   },
 ];
 
-function adapterFromUser(user: Json, username: string): AdapterResult {
+export function adapterFromUser(user: Json, username: string): AdapterResult {
   const fields: AdapterResult["fields"] = {};
   const set = (key: keyof AdapterResult["fields"], value: unknown) => {
     if (value !== undefined) (fields as Record<string, Field<unknown>>)[key] = { status: "ok", value };
@@ -546,6 +546,41 @@ function adapterFromUser(user: Json, username: string): AdapterResult {
     username,
     fields: ok ? fields : {},
   };
+}
+
+export function mediaFieldCount(result: AdapterResult): number {
+  const media = result.fields.media;
+  return media?.status === "ok" && Array.isArray(media.value) ? media.value.length : 0;
+}
+
+/** Merge two public adapter results, keeping richer media/timeline when present. */
+export function mergePublicResults(primary: AdapterResult, secondary: AdapterResult): AdapterResult {
+  const fields: AdapterResult["fields"] = { ...primary.fields };
+  for (const [key, field] of Object.entries(secondary.fields) as [keyof AdapterResult["fields"], Field<unknown>][]) {
+    if (!field || field.status !== "ok" || field.value === undefined) continue;
+    const current = fields[key] as Field<unknown> | undefined;
+    if (!current || current.status !== "ok" || current.value === undefined) {
+      (fields as Record<string, Field<unknown>>)[key as string] = field;
+      continue;
+    }
+    if (key === "media") {
+      const a = Array.isArray(current.value) ? current.value.length : 0;
+      const b = Array.isArray(field.value) ? field.value.length : 0;
+      if (b > a) (fields as Record<string, Field<unknown>>).media = field;
+    }
+  }
+  const ok = fieldsLookLikeProfile(fields);
+  return {
+    adapter: "public",
+    ok,
+    message: ok ? undefined : primary.message ?? secondary.message,
+    username: primary.username ?? secondary.username,
+    fields: ok ? fields : {},
+  };
+}
+
+export async function fetchWebProfileInfoPublic(username: string): Promise<AdapterResult | null> {
+  return fetchWebProfileInfo(username, new Map());
 }
 
 async function fetchWebProfileInfo(
