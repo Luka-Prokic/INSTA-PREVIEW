@@ -338,6 +338,10 @@ export function DeviceCarousel({
      * Shift+vertical is the mouse shortcut for horizontal scroll.
      */
     const onWheel = (event: WheelEvent) => {
+      const target = event.target;
+      // Nested horizontal strips (highlights) keep their own pan/wheel.
+      if (target instanceof Element && target.closest("[data-h-scroll]")) return;
+
       let dx = event.deltaX;
       let dy = event.deltaY;
       if (event.deltaMode === 1) {
@@ -370,7 +374,9 @@ export function DeviceCarousel({
       const t = event.target;
       if (
         t instanceof Element &&
-        t.closest("[data-capture-feed], [data-media-viewer], button, a, [role='tab']")
+        t.closest(
+          "[data-capture-feed], [data-media-viewer], [data-h-scroll], button, a, [role='tab']",
+        )
       ) {
         return;
       }

@@ -1,6 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { Highlight, ImageRef, ManualOverrides } from "@/features/import/types";
 import { putBlob } from "@/features/planner/persistence";
@@ -84,6 +99,76 @@ function seedHighlights(manual: ManualOverrides, imported: Highlight[] | undefin
   return (imported ?? []).map((h) => ({ ...h }));
 }
 
+function SortableHighlightRow({
+  highlight,
+  onReplaceCover,
+  onTitleChange,
+  onRemove,
+}: {
+  highlight: Highlight;
+  onReplaceCover: (id: string, file: File) => void;
+  onTitleChange: (id: string, title: string) => void;
+  onRemove: (id: string) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: highlight.id,
+  });
+  const style: CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.72 : 1,
+    zIndex: isDragging ? 2 : undefined,
+  };
+
+  return (
+    <li ref={setNodeRef} style={style} className={editStyles.highlightRow} data-dragging={isDragging || undefined}>
+      <button
+        type="button"
+        className={editStyles.highlightHandle}
+        aria-label={`Reorder ${highlight.title || "highlight"}`}
+        {...attributes}
+        {...listeners}
+      >
+        ⠿
+      </button>
+      <button
+        type="button"
+        className={editStyles.highlightCoverBtn}
+        aria-label="Replace cover"
+        onClick={() => inputRef.current?.click()}
+      >
+        <SharedImage image={highlight.cover} alt="" className={editStyles.highlightCover} />
+        <span className={editStyles.highlightEditLabel} aria-hidden>
+          Edit
+        </span>
+      </button>
+      <input
+        ref={inputRef}
+        className={styles.file}
+        type="file"
+        accept="image/*"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) onReplaceCover(highlight.id, file);
+          e.target.value = "";
+        }}
+      />
+      <input
+        className={editStyles.highlightTitle}
+        value={highlight.title}
+        onChange={(e) => onTitleChange(highlight.id, e.target.value)}
+        aria-label="Highlight name"
+      />
+      <button type="button" className={styles.linkBtn} onClick={() => onRemove(highlight.id)}>
+        Remove
+      </button>
+    </li>
+  );
+}
+
 export function ManualImportModal({
   open,
   onOpenChange,
@@ -97,6 +182,10 @@ export function ManualImportModal({
   const onWheel = useForwardWheelScroll(scrollRef);
   const avatarRef = useRef<HTMLInputElement>(null);
   const highlightRef = useRef<HTMLInputElement>(null);
+  const pendingCovers = useRef<Map<string, File>>(new Map());
+  const objectUrls = useRef<Set<string>>(new Set());
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
   const [website, setWebsite] = useState("");
@@ -111,9 +200,17 @@ export function ManualImportModal({
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [highlightFile, setHighlightFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  const [draftError, setDraftError] = useState<string | null>(null);
+
+  const revokeSessionUrls = () => {
+    for (const url of objectUrls.current) URL.revokeObjectURL(url);
+    objectUrls.current.clear();
+    pendingCovers.current.clear();
+  };
 
   useEffect(() => {
     if (!open) return;
+    revokeSessionUrls();
     const f = snapshot?.fields;
     const count = (manualVal: number | undefined, field: { value?: number } | undefined) =>
       manualVal !== undefined ? String(manualVal) : field?.value !== undefined ? String(field.value) : "";
@@ -131,7 +228,9 @@ export function ManualImportModal({
     setHighlightTitle("");
     setAvatarFile(null);
     setHighlightFile(null);
-  }, [open, manual, snapshot]);
+    setDraftError(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when dialog opens
+  }, [open]);
 
   useEffect(() => {
     if (!presence.mounted) return;
@@ -147,17 +246,91 @@ export function ManualImportModal({
     };
   }, [presence.mounted, presence.closing, onOpenChange]);
 
+  useEffect(() => {
+    if (presence.mounted) return;
+    revokeSessionUrls();
+  }, [presence.mounted]);
+
   const updateHighlightTitle = (id: string, title: string) => {
     setHighlights((list) => list.map((h) => (h.id === id ? { ...h, title } : h)));
   };
 
   const removeHighlight = (id: string) => {
-    setHighlights((list) => list.filter((h) => h.id !== id));
+    setHighlights((list) => {
+      const doomed = list.find((h) => h.id === id);
+      if (doomed?.cover.kind === "remote" && objectUrls.current.has(doomed.cover.url)) {
+        URL.revokeObjectURL(doomed.cover.url);
+        objectUrls.current.delete(doomed.cover.url);
+      }
+      pendingCovers.current.delete(id);
+      return list.filter((h) => h.id !== id);
+    });
+  };
+
+  const replaceHighlightCover = (id: string, file: File) => {
+    const url = URL.createObjectURL(file);
+    objectUrls.current.add(url);
+    pendingCovers.current.set(id, file);
+    setHighlights((list) =>
+      list.map((h) => {
+        if (h.id !== id) return h;
+        if (h.cover.kind === "remote" && objectUrls.current.has(h.cover.url)) {
+          URL.revokeObjectURL(h.cover.url);
+          objectUrls.current.delete(h.cover.url);
+        }
+        return { ...h, cover: { kind: "remote", url } satisfies ImageRef };
+      }),
+    );
+  };
+
+  const addHighlight = () => {
+    const title = highlightTitle.trim();
+    if (!title) {
+      setDraftError("Name the highlight first.");
+      return;
+    }
+    if (!highlightFile) {
+      setDraftError("Add a cover image.");
+      return;
+    }
+    const id = `hl-${crypto.randomUUID()}`;
+    const url = URL.createObjectURL(highlightFile);
+    objectUrls.current.add(url);
+    pendingCovers.current.set(id, highlightFile);
+    setHighlights((list) => [
+      ...list,
+      { id, title, cover: { kind: "remote", url } satisfies ImageRef },
+    ]);
+    setHighlightTitle("");
+    setHighlightFile(null);
+    setDraftError(null);
+  };
+
+  const onHighlightDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    setHighlights((list) => {
+      const oldIndex = list.findIndex((h) => h.id === active.id);
+      const newIndex = list.findIndex((h) => h.id === over.id);
+      if (oldIndex < 0 || newIndex < 0) return list;
+      return arrayMove(list, oldIndex, newIndex);
+    });
   };
 
   const save = async () => {
     setBusy(true);
+    setDraftError(null);
     try {
+      // Flush an unfinished draft row if both fields are filled.
+      let list = highlights;
+      if (highlightFile && highlightTitle.trim()) {
+        const id = `hl-${crypto.randomUUID()}`;
+        const url = URL.createObjectURL(highlightFile);
+        objectUrls.current.add(url);
+        pendingCovers.current.set(id, highlightFile);
+        list = [...list, { id, title: highlightTitle.trim(), cover: { kind: "remote", url } }];
+      }
+
       const patch: ManualOverrides = { ...manual };
       if (displayName.trim()) patch.displayName = displayName.trim();
       if (bio.trim()) patch.bio = bio.trim();
@@ -174,25 +347,30 @@ export function ManualImportModal({
         patch.avatar = { kind: "blob", key };
       }
 
-      let nextHighlights = highlights.map((h) => ({
-        ...h,
-        title: h.title.trim() || h.title,
-      }));
-
-      if (highlightFile && highlightTitle.trim()) {
-        const key = await putBlob(`manual-hl-${Date.now()}`, highlightFile);
-        nextHighlights = [
-          ...nextHighlights,
-          {
-            id: `hl-${Date.now()}`,
-            title: highlightTitle.trim(),
-            cover: { kind: "blob", key } satisfies ImageRef,
-          },
-        ];
+      const nextHighlights: Highlight[] = [];
+      for (const h of list) {
+        const pending = pendingCovers.current.get(h.id);
+        if (pending) {
+          const key = await putBlob(`manual-hl-${h.id}`, pending);
+          if (h.cover.kind === "remote" && objectUrls.current.has(h.cover.url)) {
+            URL.revokeObjectURL(h.cover.url);
+            objectUrls.current.delete(h.cover.url);
+          }
+          pendingCovers.current.delete(h.id);
+          nextHighlights.push({
+            id: h.id,
+            title: h.title.trim() || h.title,
+            cover: { kind: "blob", key },
+          });
+        } else {
+          nextHighlights.push({
+            ...h,
+            title: h.title.trim() || h.title,
+          });
+        }
       }
 
       patch.highlights = nextHighlights;
-
       setManual(patch);
       onOpenChange(false);
     } finally {
@@ -201,6 +379,8 @@ export function ManualImportModal({
   };
 
   if (!presence.mounted || typeof document === "undefined") return null;
+
+  const canAddDraft = Boolean(highlightTitle.trim() && highlightFile);
 
   return createPortal(
     <div
@@ -300,41 +480,66 @@ export function ManualImportModal({
             <section className={shell.modalSection}>
               <p className={shell.modalSectionTitle}>Highlights</p>
               {highlights.length ?
-                <ul className={editStyles.highlightList}>
-                  {highlights.map((h) => (
-                    <li key={h.id} className={editStyles.highlightRow}>
-                      <SharedImage image={h.cover} alt="" className={editStyles.highlightCover} />
-                      <input
-                        className={editStyles.highlightTitle}
-                        value={h.title}
-                        onChange={(e) => updateHighlightTitle(h.id, e.target.value)}
-                        aria-label="Highlight name"
-                      />
-                      <button
-                        type="button"
-                        className={styles.linkBtn}
-                        onClick={() => removeHighlight(h.id)}
-                      >
-                        Remove
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              : null}
-              <label className={shell.field}>
-                Name
-                <input
-                  value={highlightTitle}
-                  onChange={(e) => setHighlightTitle(e.target.value)}
-                  placeholder="New highlight"
+                <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onHighlightDragEnd}>
+                  <SortableContext items={highlights.map((h) => h.id)} strategy={verticalListSortingStrategy}>
+                    <ul className={editStyles.highlightList} aria-label="Highlight order">
+                      {highlights.map((h) => (
+                        <SortableHighlightRow
+                          key={h.id}
+                          highlight={h}
+                          onReplaceCover={replaceHighlightCover}
+                          onTitleChange={updateHighlightTitle}
+                          onRemove={removeHighlight}
+                        />
+                      ))}
+                    </ul>
+                  </SortableContext>
+                </DndContext>
+              : <p className={editStyles.highlightEmpty}>No highlights yet — add as many as you need below.</p>
+              }
+
+              <div className={editStyles.highlightDraft}>
+                <p className={editStyles.highlightDraftTitle}>New highlight</p>
+                <label className={shell.field}>
+                  Name
+                  <input
+                    value={highlightTitle}
+                    onChange={(e) => {
+                      setHighlightTitle(e.target.value);
+                      if (draftError) setDraftError(null);
+                    }}
+                    placeholder="New highlight"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addHighlight();
+                      }
+                    }}
+                  />
+                </label>
+                <FileUpload
+                  label="Cover"
+                  file={highlightFile}
+                  onPick={(file) => {
+                    setHighlightFile(file);
+                    if (draftError) setDraftError(null);
+                  }}
+                  inputRef={highlightRef}
                 />
-              </label>
-              <FileUpload
-                label="Cover"
-                file={highlightFile}
-                onPick={setHighlightFile}
-                inputRef={highlightRef}
-              />
+                {draftError ?
+                  <p className={shell.modalError} role="alert">
+                    {draftError}
+                  </p>
+                : null}
+                <button
+                  type="button"
+                  className={shell.modalSecondary}
+                  disabled={!canAddDraft || busy}
+                  onClick={addHighlight}
+                >
+                  Add to list
+                </button>
+              </div>
             </section>
           </div>
         </div>

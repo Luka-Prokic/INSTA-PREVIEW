@@ -13,7 +13,11 @@ export function Highlights({
 }) {
   if (!items.length) return null;
   return (
-    <div className={[styles.row, desktop ? styles.desktop : ""].filter(Boolean).join(" ")}>
+    <div
+      className={[styles.row, desktop ? styles.desktop : ""].filter(Boolean).join(" ")}
+      data-h-scroll=""
+      aria-label="Highlights"
+    >
       {items.map((h) => (
         <div key={h.id} className={styles.item}>
           <div className={styles.ring}>
