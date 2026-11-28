@@ -421,30 +421,154 @@ async function fetchProfileHtml(username: string, jar: Map<string, string>): Pro
   });
 }
 
+/** Pairings that still unlock logged-out `web_profile_info` more often than raw HTML. */
+const WEB_PROFILE_ATTEMPTS: { appId: string; ua: string }[] = [
+  {
+    appId: "3419628305025917",
+    ua: "Mozilla/5.0 (Linux; Android 14; SM-S921B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36 Instagram 340.0.0.36.90 Android (34/14; 480dpi; 1080x2340; samsung; SM-S921B; e1s; s5e9945; en_US; 629151101)",
+  },
+  {
+    appId: "936619743392459",
+    ua: BROWSER_UA,
+  },
+];
+
+function adapterFromUser(user: Json, username: string): AdapterResult {
+  const fields: AdapterResult["fields"] = {};
+  const set = (key: keyof AdapterResult["fields"], value: unknown) => {
+    if (value !== undefined) (fields as Record<string, Field<unknown>>)[key] = { status: "ok", value };
+  };
+
+  set("displayName", str(user.full_name));
+  const pic =
+    (isObj(user.hd_profile_pic_url_info) ? str(user.hd_profile_pic_url_info.url) : undefined) ??
+    str(user.profile_pic_url_hd) ??
+    str(user.profile_pic_url);
+  if (pic) set("avatar", { kind: "remote", url: pic });
+  if (typeof user.biography === "string") set("bio", user.biography);
+  const link =
+    str(user.external_url) ??
+    (Array.isArray(user.bio_links) && isObj(user.bio_links[0]) ? str(user.bio_links[0].url) : undefined);
+  set("website", link);
+  set("category", str(user.category_name) ?? str(user.category));
+  if (typeof user.is_verified === "boolean") set("verified", user.is_verified);
+  set("followers", count(user.edge_followed_by) ?? num(user.follower_count));
+  set("following", count(user.edge_follow) ?? num(user.following_count));
+  set("posts", count(user.edge_owner_to_timeline_media) ?? num(user.media_count) ?? num(user.all_media_count));
+  set("media", extractMedia([user], user));
+  set("highlights", extractHighlights([user], user));
+
+  const found = Object.keys(fields).length;
+  return {
+    adapter: "public",
+    ok: found > 0,
+    message: found > 0 ? undefined : "Instagram returned an empty profile payload.",
+    username,
+    fields,
+  };
+}
+
+async function fetchWebProfileInfo(
+  username: string,
+  jar: Map<string, string>,
+): Promise<AdapterResult | null> {
+  const hosts = ["www.instagram.com", "i.instagram.com"] as const;
+  for (const attempt of WEB_PROFILE_ATTEMPTS) {
+    for (const host of hosts) {
+      try {
+        const url = `https://${host}/api/v1/users/web_profile_info/?username=${encodeURIComponent(username)}`;
+        const headers: Record<string, string> = {
+          Accept: "*/*",
+          "Accept-Language": "en-US,en;q=0.9",
+          "User-Agent": attempt.ua,
+          "X-IG-App-ID": attempt.appId,
+          "X-ASBD-ID": "359341",
+          "X-Requested-With": "XMLHttpRequest",
+          Referer: `https://www.instagram.com/${encodeURIComponent(username)}/`,
+          "Sec-Fetch-Dest": "empty",
+          "Sec-Fetch-Mode": "cors",
+          "Sec-Fetch-Site": "same-origin",
+        };
+        if (jar.size) headers.Cookie = cookieHeader(jar);
+        const res = await fetch(url, { cache: "no-store", redirect: "follow", headers });
+        collectCookies(res, jar);
+        if (!res.ok) continue;
+        const json = (await res.json()) as unknown;
+        const user =
+          isObj(json) && isObj(json.data) && isObj(json.data.user) ? json.data.user : undefined;
+        if (!user) continue;
+        const parsed = adapterFromUser(user, username);
+        if (parsed.ok) return parsed;
+      } catch {
+        // try next host / app-id pair
+      }
+    }
+  }
+  return null;
+}
+
+async function followSameHostRedirect(res: Response, jar: Map<string, string>): Promise<Response> {
+  if (res.status < 300 || res.status >= 400) return res;
+  const loc = res.headers.get("location");
+  if (!loc) return res;
+  const next = new URL(loc, "https://www.instagram.com/");
+  if (!next.hostname.endsWith("instagram.com")) return res;
+  return igGet(next.href, jar, {
+    Referer: "https://www.instagram.com/",
+    "Sec-Fetch-Site": "same-origin",
+  });
+}
+
 export async function fetchPublicProfile(username: string): Promise<AdapterResult> {
   const jar = new Map<string, string>();
   await warmSession(jar);
 
-  let res = await fetchProfileHtml(username, jar);
-  if (res.status >= 300 && res.status < 400) {
-    return { adapter: "public", ok: false, message: "Instagram redirected away from the profile page.", fields: {} };
-  }
+  // Prefer the web JSON endpoint — same Connect UX, more resilient than HTML on cloud IPs.
+  const fromApi = await fetchWebProfileInfo(username, jar);
+  if (fromApi?.ok) return fromApi;
+
+  let res = await followSameHostRedirect(await fetchProfileHtml(username, jar), jar);
   if (res.status === 404) {
     return { adapter: "public", ok: false, message: `@${username} was not found.`, fields: {} };
+  }
+
+  let parsed: AdapterResult | null = null;
+  if (res.ok) {
+    parsed = parsePublicProfileHtml(await res.text(), username);
+    if (parsed.ok) return parsed;
+  }
+
+  // Soft-404 / redirect shells: re-warm, retry API, then HTML once more.
+  jar.clear();
+  await warmSession(jar);
+  const retryApi = await fetchWebProfileInfo(username, jar);
+  if (retryApi?.ok) return retryApi;
+
+  res = await followSameHostRedirect(await fetchProfileHtml(username, jar), jar);
+  if (res.ok) {
+    parsed = parsePublicProfileHtml(await res.text(), username);
+    if (parsed.ok) return parsed;
+  }
+
+  if (parsed && !parsed.ok) return parsed;
+  if (fromApi && !fromApi.ok) return fromApi;
+  if (res.status >= 300 && res.status < 400) {
+    return {
+      adapter: "public",
+      ok: false,
+      message: "Instagram redirected away from the profile page.",
+      fields: {},
+    };
   }
   if (!res.ok) {
     return { adapter: "public", ok: false, message: `Instagram responded ${res.status}.`, fields: {} };
   }
-
-  let parsed = parsePublicProfileHtml(await res.text(), username);
-
-  // Soft-404 shells are common on the first try; re-warm and retry once.
-  if (!parsed.ok) {
-    jar.clear();
-    await warmSession(jar);
-    res = await fetchProfileHtml(username, jar);
-    if (res.ok) parsed = parsePublicProfileHtml(await res.text(), username);
-  }
-
-  return parsed;
+  return (
+    parsed ?? {
+      adapter: "public",
+      ok: false,
+      message: "Instagram returned no readable profile data.",
+      fields: {},
+    }
+  );
 }
