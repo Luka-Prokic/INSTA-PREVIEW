@@ -1,3 +1,4 @@
+import { fieldsLookLikeProfile } from "./adapters/publicPage";
 import { applyManual, emptySnapshot, mergeAdapterResults } from "./mergeSnapshot";
 import { cacheSnapshotMedia } from "./cacheMedia";
 import type { AdapterResult, ManualOverrides, ProfileSnapshot } from "./types";
@@ -78,7 +79,9 @@ export async function importProfile(
   }
 
   let snapshot = mergeAdapterResults(username, results);
-  if (!results.some((r) => r.ok)) {
+  const anyOk = results.some((r) => r.ok);
+  // Guard: adapter "ok" with only a brand glyph / stub must not become a hollow Connected shell.
+  if (!anyOk || !fieldsLookLikeProfile(snapshot.fields)) {
     snapshot = emptySnapshot(username);
     snapshot.reports = results.map(({ adapter, ok, message }) => ({ adapter, ok, message }));
     const detail = results

@@ -309,6 +309,47 @@ function emptyShellMessage(html: string): string {
   return "Instagram returned no readable profile data.";
 }
 
+/** Instagram login / soft-404 shells often ship a brand glyph as og:image — not a profile. */
+function isBrandAvatar(url: string): boolean {
+  const u = url.toLowerCase();
+  return (
+    u.includes("rsrc.php") ||
+    u.includes("/static/") ||
+    /instagram[_-]?(logo|icon|glyph|favicon)/i.test(u) ||
+    /\/images\/instagram\//i.test(u)
+  );
+}
+
+/**
+ * Real profile signal — avatar-only brand placeholders or `verified: false` alone
+ * must not count as a successful import (that produced empty “Connected” shells on Vercel).
+ */
+export function fieldsLookLikeProfile(fields: AdapterResult["fields"]): boolean {
+  if (fields.displayName?.status === "ok" && fields.displayName.value) return true;
+  if (fields.bio?.status === "ok" && fields.bio.value) return true;
+  if (fields.website?.status === "ok" && fields.website.value) return true;
+  if (fields.category?.status === "ok" && fields.category.value) return true;
+  if (fields.followers?.status === "ok" && fields.followers.value !== undefined) return true;
+  if (fields.following?.status === "ok" && fields.following.value !== undefined) return true;
+  if (fields.posts?.status === "ok" && fields.posts.value !== undefined) return true;
+  if (fields.media?.status === "ok" && Array.isArray(fields.media.value) && fields.media.value.length > 0) {
+    return true;
+  }
+  if (
+    fields.highlights?.status === "ok" &&
+    Array.isArray(fields.highlights.value) &&
+    fields.highlights.value.length > 0
+  ) {
+    return true;
+  }
+  if (fields.avatar?.status === "ok" && fields.avatar.value) {
+    const ref = fields.avatar.value;
+    if (ref.kind === "remote" && !isBrandAvatar(ref.url)) return true;
+    if (ref.kind === "blob") return true;
+  }
+  return false;
+}
+
 export function parsePublicProfileHtml(html: string, username: string): AdapterResult {
   const blobs = jsonBlobs(html);
   const user = findUser(blobs, username);
@@ -348,13 +389,22 @@ export function parsePublicProfileHtml(html: string, username: string): AdapterR
     if (!(key in fields) && field) (fields as Record<string, Field<unknown>>)[key] = field;
   }
 
-  const found = Object.keys(fields).length;
+  // Drop brand-glyph avatars from login shells so they don't fake a successful load.
+  if (
+    fields.avatar?.status === "ok" &&
+    fields.avatar.value?.kind === "remote" &&
+    isBrandAvatar(fields.avatar.value.url)
+  ) {
+    delete fields.avatar;
+  }
+
+  const ok = fieldsLookLikeProfile(fields);
   return {
     adapter: "public",
-    ok: found > 0,
-    message: found > 0 ? undefined : emptyShellMessage(html),
+    ok,
+    message: ok ? undefined : emptyShellMessage(html),
     username,
-    fields,
+    fields: ok ? fields : {},
   };
 }
 
@@ -444,27 +494,28 @@ function adapterFromUser(user: Json, username: string): AdapterResult {
     (isObj(user.hd_profile_pic_url_info) ? str(user.hd_profile_pic_url_info.url) : undefined) ??
     str(user.profile_pic_url_hd) ??
     str(user.profile_pic_url);
-  if (pic) set("avatar", { kind: "remote", url: pic });
-  if (typeof user.biography === "string") set("bio", user.biography);
+  if (pic && !isBrandAvatar(pic)) set("avatar", { kind: "remote", url: pic });
+  if (typeof user.biography === "string" && user.biography.length > 0) set("bio", user.biography);
   const link =
     str(user.external_url) ??
     (Array.isArray(user.bio_links) && isObj(user.bio_links[0]) ? str(user.bio_links[0].url) : undefined);
   set("website", link);
   set("category", str(user.category_name) ?? str(user.category));
-  if (typeof user.is_verified === "boolean") set("verified", user.is_verified);
+  // Don't set verified alone — a stub `{ is_verified: false }` must not look like a load.
+  if (user.is_verified === true) set("verified", true);
   set("followers", count(user.edge_followed_by) ?? num(user.follower_count));
   set("following", count(user.edge_follow) ?? num(user.following_count));
   set("posts", count(user.edge_owner_to_timeline_media) ?? num(user.media_count) ?? num(user.all_media_count));
   set("media", extractMedia([user], user));
   set("highlights", extractHighlights([user], user));
 
-  const found = Object.keys(fields).length;
+  const ok = fieldsLookLikeProfile(fields);
   return {
     adapter: "public",
-    ok: found > 0,
-    message: found > 0 ? undefined : "Instagram returned an empty profile payload.",
+    ok,
+    message: ok ? undefined : "Instagram returned an empty profile payload.",
     username,
-    fields,
+    fields: ok ? fields : {},
   };
 }
 
