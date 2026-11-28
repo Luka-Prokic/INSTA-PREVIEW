@@ -1,4 +1,5 @@
 import { fieldsLookLikeProfile } from "./adapters/publicPage";
+import { fetchPublicViaClient } from "./clientBridge";
 import { applyManual, emptySnapshot, mergeAdapterResults } from "./mergeSnapshot";
 import { cacheSnapshotMedia } from "./cacheMedia";
 import type { AdapterResult, ManualOverrides, ProfileSnapshot } from "./types";
@@ -40,9 +41,20 @@ async function fetchPublicOnce(path: string, username: string): Promise<AdapterR
 }
 
 async function fetchPublic(username: string): Promise<AdapterResult> {
-  // Edge + crawler UA succeeds on Vercel more often than the Node route (datacenter soft-404/login wall).
-  // Retry Edge a few times - Instagram's answer is flaky per request, not permanently blocked.
   let last: AdapterResult | null = null;
+
+  // 1) Client IP via helper extension (only reliable way for a website - browsers block direct IG reads with CORS).
+  if (typeof window !== "undefined") {
+    try {
+      const fromClient = await fetchPublicViaClient(username);
+      if (fromClient?.ok) return fromClient;
+      if (fromClient) last = fromClient;
+    } catch {
+      // fall through to server routes
+    }
+  }
+
+  // 2) Edge + crawler UA (sometimes works on Vercel; flaky).
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const edge = await fetchPublicOnce("/api/instagram/edge", username);
@@ -58,6 +70,7 @@ async function fetchPublic(username: string): Promise<AdapterResult> {
     }
   }
 
+  // 3) Node public route (works on residential / local; usually blocked on Vercel).
   try {
     const node = await fetchPublicOnce("/api/instagram/public", username);
     if (node.ok) return node;

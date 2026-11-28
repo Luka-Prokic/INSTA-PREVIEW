@@ -36,7 +36,8 @@ Adapters run in order and merge per field: **Graph API (if token) → Public pag
 The server warms a short Instagram session (cookies), then fetches `instagram.com/{username}` and parses embedded profile/media JSON. This is **best-effort**:
 
 - Private accounts will not load.
-- Cold browser-UA requests often get an empty soft-404 shell on cloud IPs. The importer retries with crawler UAs and an Edge runtime route (og/meta + embedded JSON). Instagram can still throttle or block datacenter hosts; if so you’ll see an error. Retry from local `pnpm dev`, use **Edit profile**, or start a blank grid.
+- Cold browser-UA requests often get an empty soft-404 shell on cloud IPs (Vercel). Browsers also block page JS from reading `instagram.com` (CORS), so a website cannot “just fetch from the client IP” without a helper.
+- **Prod fix:** load the unpacked helper in `extensions/ig-connect` (see its README). Connect then pulls profile HTML over **your** connection; GRID only parses it. Without the helper, GRID retries Edge/crawler routes (flaky on datacenter IPs). Or use local `pnpm dev`, **Edit profile**, or **Blank grid**.
 - Graph cannot fetch arbitrary other people’s profiles; only the public adapter can try that.
 
 ## Optional: access token (your own account)
