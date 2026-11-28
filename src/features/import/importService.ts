@@ -23,27 +23,31 @@ async function fetchGraph(username: string, token: string): Promise<AdapterResul
   return (await res.json()) as AdapterResult;
 }
 
+async function fetchPublicOnce(path: string, username: string): Promise<AdapterResult> {
+  const res = await fetch(`${path}?username=${encodeURIComponent(username)}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { error?: string };
+    return {
+      adapter: "public",
+      ok: false,
+      message: body.error ?? `Request failed (${res.status})`,
+      fields: {},
+    };
+  }
+  return (await res.json()) as AdapterResult;
+}
+
 async function fetchPublic(username: string): Promise<AdapterResult> {
-  const paths = ["/api/instagram/public", "/api/instagram/edge"] as const;
+  // Edge + crawler UA succeeds on Vercel more often than the Node route (datacenter soft-404/login wall).
+  // Retry Edge a few times - Instagram's answer is flaky per request, not permanently blocked.
   let last: AdapterResult | null = null;
-  for (const path of paths) {
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const res = await fetch(`${path}?username=${encodeURIComponent(username)}`, {
-        cache: "no-store",
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        last = {
-          adapter: "public",
-          ok: false,
-          message: body.error ?? `Request failed (${res.status})`,
-          fields: {},
-        };
-        continue;
-      }
-      const body = (await res.json()) as AdapterResult;
-      if (body.ok) return body;
-      last = body;
+      const edge = await fetchPublicOnce("/api/instagram/edge", username);
+      if (edge.ok) return edge;
+      last = edge;
     } catch (error) {
       last = {
         adapter: "public",
@@ -53,6 +57,20 @@ async function fetchPublic(username: string): Promise<AdapterResult> {
       };
     }
   }
+
+  try {
+    const node = await fetchPublicOnce("/api/instagram/public", username);
+    if (node.ok) return node;
+    last = node;
+  } catch (error) {
+    last = {
+      adapter: "public",
+      ok: false,
+      message: error instanceof Error ? error.message : "Public adapter failed.",
+      fields: {},
+    };
+  }
+
   return (
     last ?? {
       adapter: "public",
