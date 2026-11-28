@@ -1,10 +1,27 @@
+# deps / tooling
 node_modules
+.pnpm-store
+.npmrc
+
+# next
 .next
 out
-.data
+
+# env / secrets
 .env
 .env*.local
-.npmrc
-.pnpm-store
+
+# local share storage (dev only — prod uses Vercel Blob)
+.data
+
+# vercel
+.vercel
+
+# os / editor
+.DS_Store
+*.swp
+*.swo
+
+# typescript
 *.tsbuildinfo
 next-env.d.ts

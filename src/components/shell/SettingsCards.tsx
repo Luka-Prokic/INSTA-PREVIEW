@@ -19,7 +19,7 @@ export function SettingsCards({ children }: { children: ReactNode }) {
       });
       root.querySelectorAll(`.${styles.row}`).forEach((node) => {
         // Static rows host their own controls (e.g. FlipToggle) — don't steal clicks.
-        if (node.classList.contains(styles.rowStatic)) {
+        if (styles.rowStatic && node.classList.contains(styles.rowStatic)) {
           node.removeAttribute("data-spot");
           return;
         }
@@ -50,7 +50,7 @@ export function SettingsCards({ children }: { children: ReactNode }) {
       const node = document.elementFromPoint(x, y);
       const row = node instanceof Element ? node.closest(`.${styles.row}`) : null;
       if (!(row instanceof HTMLElement) || !root.contains(row) || row.matches(":disabled")) return null;
-      if (row.classList.contains(styles.rowStatic)) return null;
+      if (styles.rowStatic && row.classList.contains(styles.rowStatic)) return null;
       return row;
     };
     const onMove = (event: PointerEvent) => {
