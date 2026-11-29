@@ -63,6 +63,8 @@ export function BottomSheet({
   const pointerId = useRef<number | null>(null);
   const closingRef = useRef(false);
   const settledRef = useRef(false);
+  const measuringRef = useRef(false);
+  const heightRef = useRef<number | null>(null);
 
   const [sheetHeight, setSheetHeight] = useState<number | null>(null);
   const [heightReady, setHeightReady] = useState(false);
@@ -73,6 +75,7 @@ export function BottomSheet({
 
   useEffect(() => {
     if (!presence.mounted) {
+      heightRef.current = null;
       setSheetHeight(null);
       setHeightReady(false);
       settledRef.current = false;
@@ -94,16 +97,29 @@ export function BottomSheet({
     return () => window.removeEventListener("keydown", onKey);
   }, [presence.mounted, onClose]);
 
+  const applyHeight = useCallback((next: number) => {
+    const prev = heightRef.current;
+    if (prev != null && Math.abs(prev - next) < 1) return;
+    heightRef.current = next;
+    setSheetHeight(next);
+  }, []);
+
   const measureHeight = useCallback(() => {
+    if (measuringRef.current || closingRef.current) return;
+
     if (size === "fullscreen") {
-      setSheetHeight(window.innerHeight);
+      applyHeight(window.innerHeight);
       return;
     }
+
     const sheet = sheetRef.current;
     const chrome = chromeRef.current;
     const body = bodyRef.current;
     if (!sheet || !body) return;
 
+    measuringRef.current = true;
+
+    const sheetHeightSnap = sheet.style.height;
     const snap = {
       height: body.style.height,
       flex: body.style.flex,
@@ -111,33 +127,39 @@ export function BottomSheet({
       maxHeight: body.style.maxHeight,
       overflow: body.style.overflow,
     };
+
+    // Measure unconstrained so fixed sheet height can't feed back into scrollHeight.
+    sheet.style.height = "auto";
     body.style.height = "auto";
     body.style.flex = "0 0 auto";
     body.style.minHeight = "auto";
     body.style.maxHeight = "none";
     body.style.overflow = "visible";
-    const bodyH = body.scrollHeight;
-    body.style.height = snap.height;
-    body.style.flex = snap.flex;
-    body.style.minHeight = snap.minHeight;
-    body.style.maxHeight = snap.maxHeight;
-    body.style.overflow = snap.overflow;
 
+    const bodyH = body.scrollHeight;
     const chromeH = chrome?.offsetHeight ?? 0;
     const cs = getComputedStyle(sheet);
     const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     const borderY = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
     const max = maxHeightFor(size);
     const next = Math.max(120, Math.ceil(Math.min(chromeH + bodyH + padY + borderY, max)));
-    setSheetHeight((prev) => (prev === next ? prev : next));
-  }, [size]);
+
+    sheet.style.height = sheetHeightSnap;
+    body.style.height = snap.height;
+    body.style.flex = snap.flex;
+    body.style.minHeight = snap.minHeight;
+    body.style.maxHeight = snap.maxHeight;
+    body.style.overflow = snap.overflow;
+
+    measuringRef.current = false;
+    applyHeight(next);
+  }, [size, applyHeight]);
 
   useLayoutEffect(() => {
     if (!presence.mounted || presence.closing) return;
     measureHeight();
-    const id = window.requestAnimationFrame(() => setHeightReady(true));
-    return () => window.cancelAnimationFrame(id);
-  }, [presence.mounted, presence.closing, measureHeight, children, title, header, size]);
+    setHeightReady((ready) => ready || true);
+  }, [presence.mounted, presence.closing, measureHeight, title, size]);
 
   useEffect(() => {
     if (!presence.mounted || typeof ResizeObserver === "undefined") return;
@@ -145,21 +167,26 @@ export function BottomSheet({
     if (!body) return;
     let raf = 0;
     const ro = new ResizeObserver(() => {
+      if (measuringRef.current || closingRef.current || dragging.current) return;
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => measureHeight());
     });
+    // Observe the content wrapper only - ignore sheet height feedback.
     ro.observe(body);
+    for (const child of Array.from(body.children)) {
+      ro.observe(child);
+    }
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [presence.mounted, measureHeight, children]);
+  }, [presence.mounted, measureHeight, title, size]);
 
   const settleEnter = useCallback(() => {
     const motion = motionRef.current;
     if (!motion || settledRef.current) return;
     settledRef.current = true;
-    motion.style.animation = "none";
+    motion.dataset.settled = "";
     motion.style.transform = "translate3d(0, 0, 0)";
   }, []);
 
@@ -178,6 +205,16 @@ export function BottomSheet({
       window.clearTimeout(fallback);
     };
   }, [presence.mounted, presence.closing, settleEnter]);
+
+  // Clear settled flag so CSS exit animation can run (inline animation:none used to block it).
+  useEffect(() => {
+    if (!presence.closing) return;
+    const motion = motionRef.current;
+    if (!motion) return;
+    delete motion.dataset.settled;
+    motion.style.transform = "";
+    motion.style.transition = "";
+  }, [presence.closing]);
 
   const applyDrag = useCallback((y: number) => {
     const motion = motionRef.current;
@@ -235,6 +272,7 @@ export function BottomSheet({
       delete root.dataset.dragging;
     }
     if (motion) {
+      delete motion.dataset.settled;
       motion.style.transition = "transform 400ms cubic-bezier(0.4, 0.05, 0.2, 1)";
       motion.style.transform = `translate3d(0, ${h + 48}px, 0)`;
     }
@@ -299,11 +337,10 @@ export function BottomSheet({
       const motion = motionRef.current;
       const root = rootRef.current;
       if (motion) {
-        motion.style.animation = "none";
+        motion.dataset.settled = "";
         motion.style.transition = "none";
       }
       if (root) root.dataset.dragging = "";
-      // Prevent body scroll fighting the drag.
       if (bodyRef.current) bodyRef.current.style.overflow = "hidden";
     }
 
@@ -369,8 +406,10 @@ export function BottomSheet({
           aria-label={title ?? "Options"}
           style={heightStyle}
           onPointerDown={(e) => {
-            if ((e.target as HTMLElement).closest(`.${styles.handleHit}`)) return;
-            if ((e.target as HTMLElement).closest(`.${styles.chrome}`)) {
+            const target = e.target as HTMLElement;
+            if (target.closest(`.${styles.handleHit}`)) return;
+            if (target.closest("button, a, input, textarea, select, [role='menuitem']")) return;
+            if (target.closest(`.${styles.chrome}`)) {
               onPointerDown(e, true);
               return;
             }
@@ -407,7 +446,6 @@ export function BottomSheet({
             {children}
           </div>
         </div>
-        {/* Fills the gap under the sheet when dragged up / spring overshoot */}
         <div className={styles.tail} aria-hidden />
       </div>
     </div>,
