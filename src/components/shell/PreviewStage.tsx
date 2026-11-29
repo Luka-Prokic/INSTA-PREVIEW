@@ -36,14 +36,19 @@ export function PreviewStage() {
     );
   }
 
-  if (compact) {
-    return (
+  const loading =
+    status === "loading" ?
+      <div className={styles.loading}>
+        <p className={styles.muted}>Importing profile…</p>
+      </div>
+    : null;
+
+  // Mobile profile is always mounted so @media can show it before JS compact resolves.
+  // Desktop carousel mounts only when wide (avoids heavy listeners on phones).
+  return (
+    <>
       <div className={styles.stageMobile}>
-        {status === "loading" ?
-          <div className={styles.loading}>
-            <p className={styles.muted}>Importing profile…</p>
-          </div>
-        : null}
+        {loading}
         <MobileProfile
           snapshot={snapshot}
           planned={planned}
@@ -54,23 +59,18 @@ export function PreviewStage() {
           onOpenMenu={() => setSidebarOpen(true)}
         />
       </div>
-    );
-  }
-
-  return (
-    <div className={styles.stage}>
-      {status === "loading" ?
-        <div className={styles.loading}>
-          <p className={styles.muted}>Importing profile…</p>
+      {compact ? null : (
+        <div className={styles.stage}>
+          {loading}
+          <DeviceCarousel
+            snapshot={snapshot}
+            planned={planned}
+            editMode={false}
+            tab={previewTab}
+            onTabChange={setPreviewTab}
+          />
         </div>
-      : null}
-      <DeviceCarousel
-        snapshot={snapshot}
-        planned={planned}
-        editMode={false}
-        tab={previewTab}
-        onTabChange={setPreviewTab}
-      />
-    </div>
+      )}
+    </>
   );
 }

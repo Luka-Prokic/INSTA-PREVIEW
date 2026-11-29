@@ -24,11 +24,11 @@ export const metadata: Metadata = {
 };
 
 const themeBootstrap =
-  '(function(){try{var t=localStorage.getItem("caka.admin.theme");document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light")}catch(e){document.documentElement.setAttribute("data-theme","light")}})()';
+  '(function(){try{var t=localStorage.getItem("caka.admin.theme");document.documentElement.setAttribute("data-theme",t==="dark"?"dark":"light")}catch(e){document.documentElement.setAttribute("data-theme","light")}try{var m=window.matchMedia("(max-width:768px)");document.documentElement.setAttribute("data-compact",m.matches?"true":"false")}catch(e){document.documentElement.setAttribute("data-compact","false")}})()';
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={bartle.variable} data-theme="light" suppressHydrationWarning>
+    <html lang="en" className={bartle.variable} data-theme="light" data-compact="false" suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
         <AppProviders>{children}</AppProviders>

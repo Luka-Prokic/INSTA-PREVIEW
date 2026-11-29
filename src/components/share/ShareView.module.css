@@ -83,11 +83,40 @@
 }
 
 .stageMobile {
+  display: none;
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
   overflow: hidden;
   background: var(--ig-bg, #fff);
+}
+
+@media (max-width: 768px) {
+  .root {
+    background: #fff;
+  }
+
+  :global(html[data-theme="dark"]) .root {
+    background: #0c1014;
+  }
+
+  .header {
+    display: none;
+  }
+
+  .stage {
+    display: none !important;
+  }
+
+  .stageMobile {
+    display: block;
+  }
+}
+
+@media (min-width: 769px) {
+  .stageMobile {
+    display: none !important;
+  }
 }
 
 .sheetLede {

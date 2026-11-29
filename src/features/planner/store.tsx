@@ -33,6 +33,7 @@ import {
   type PhoneScaleMode,
 } from "@/features/preview/devices";
 import { mergeGrid, reconcileGridOrder } from "./mergeGrid";
+import type { SharedPlan } from "@/features/share/types";
 import type { PlannedItem, PlannedKind, PreviewTab, ViewMode } from "./types";
 
 type Status = "idle" | "loading" | "ready" | "error";
@@ -202,8 +203,81 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     // Never leave the shell on "Loading workspace..." if IDB stalls or throws.
     const failSafe = window.setTimeout(finishEmpty, 2000);
 
+    const adoptSharedPlan = async (plan: SharedPlan) => {
+      const username = normalizeUsername(plan.username) || plan.username;
+      const planned = plan.planned ?? [];
+      const snapshot = plan.snapshot;
+      const viewMode =
+        plan.viewMode === "desktop" ||
+        plan.viewMode === "macbook" ||
+        plan.viewMode === "mobile" ||
+        plan.viewMode === "bare" ?
+          plan.viewMode
+        : "mobile";
+      const phoneModelId =
+        plan.phoneModelId && isPhoneModelId(plan.phoneModelId) ?
+          getPhoneModel(plan.phoneModelId).id
+        : DEFAULT_PHONE_MODEL_ID;
+      const phoneScaleMode = plan.phoneScaleMode ?? DEFAULT_PHONE_SCALE_MODE;
+      const gridOrder = syncedGridOrder(null, snapshot, planned);
+
+      store.set({
+        usernameInput: username,
+        tokenInput: "",
+        username,
+        token: null,
+        snapshot,
+        manual: {},
+        planned,
+        gridOrder,
+        viewMode,
+        editMode: false,
+        phoneModelId,
+        phoneScaleMode,
+        status: "ready",
+        error: null,
+        hydrated: true,
+        connectOpen: false,
+        profileEditOpen: false,
+      });
+      await saveCredentials({ username, token: "" });
+      await saveWorkspace({
+        username,
+        snapshot,
+        manual: {},
+        planned,
+        gridOrder,
+        viewMode,
+        editMode: false,
+        sidebarOpen: store.get().sidebarOpen,
+        phoneModelId,
+        phoneScaleMode,
+        updatedAt: Date.now(),
+      });
+      if (window.location.search.includes("share=")) {
+        window.history.replaceState({}, "", "/");
+      }
+    };
+
     void (async () => {
       try {
+        const shareId = new URLSearchParams(window.location.search).get("share")?.trim();
+        if (shareId) {
+          // Hold the shell on loading so we don't flash Connect before the plan lands.
+          store.set({ hydrated: false, connectOpen: false, status: "loading", error: null });
+          const response = await fetch(`/api/share/${encodeURIComponent(shareId)}`);
+          if (response.ok) {
+            const plan = (await response.json()) as SharedPlan;
+            if (!cancelled && plan?.snapshot && plan.username) {
+              await adoptSharedPlan(plan);
+              return;
+            }
+          }
+          if (window.location.search.includes("share=")) {
+            window.history.replaceState({}, "", "/");
+          }
+        }
+
         const creds = await loadCredentials();
         if (cancelled) return;
         if (!creds) {

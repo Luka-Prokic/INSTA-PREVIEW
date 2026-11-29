@@ -32,11 +32,12 @@ export function PreviewApp() {
       <div
         className={`adminRoot ${styles.root}`}
         data-rail={!sidebarOpen || undefined}
+        data-sidebar-open={(compact && sidebarOpen) || undefined}
         data-compact={compact || undefined}
       >
         <AppSidebar />
         <div className={styles.main}>
-          {compact ? null : <PreviewToolbar />}
+          <PreviewToolbar />
           <div className={styles.previewArea}>
             {!hydrated ?
               <div className={styles.empty}>
