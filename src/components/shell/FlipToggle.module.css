@@ -74,6 +74,22 @@
   --index: 1;
 }
 
+.root[data-index="2"] {
+  --index: 2;
+}
+
+/* 3+ options (Add media type) - keep Theme / View on the classic 50% thumb */
+.root[data-count="3"] .thumb,
+.root[data-count="4"] .thumb {
+  inline-size: calc(100% / var(--count));
+}
+
+.root[data-count="3"] .thumb > .faces,
+.root[data-count="4"] .thumb > .faces {
+  inline-size: calc(var(--count) * 100%);
+  transform: translateX(calc(var(--index, 0) * (-100% / var(--count))));
+}
+
 .root:not([data-ready]) .thumb {
   opacity: 0;
 }

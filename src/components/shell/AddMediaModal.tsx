@@ -1,18 +1,27 @@
 "use client";
 
-import { ChoiceGroup } from "@/lib/caka-admin";
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { extractVideoFrame, focusToObjectPosition, loadImageFile } from "@/features/planner/media";
 import { useWorkspace } from "@/features/planner/store";
 import type { PlannedItem } from "@/features/planner/types";
 import { useForwardWheelScroll } from "@/hooks/useForwardWheelScroll";
+import { useIsCompact } from "@/hooks/useIsCompact";
 import { usePresence } from "@/hooks/usePresence";
 import styles from "./AddMediaModal.module.css";
+import { BottomSheet } from "./BottomSheet";
+import sheetStyles from "./BottomSheet.module.css";
+import { FlipToggle } from "./FlipToggle";
 import motion from "./ModalMotion.module.css";
 import shell from "./Shell.module.css";
 
 type Kind = PlannedItem["kind"];
+
+const KIND_OPTIONS = [
+  { value: "image", label: "Post" },
+  { value: "carousel", label: "Carousel" },
+  { value: "reel", label: "Reel" },
+] as const;
 
 export function AddMediaModal({
   open,
@@ -25,7 +34,8 @@ export function AddMediaModal({
   seed?: { file: File; kindHint?: Kind } | null;
 }) {
   const { addPlanned } = useWorkspace();
-  const presence = usePresence(open);
+  const compact = useIsCompact();
+  const presence = usePresence(open && !compact);
   const scrollRef = useRef<HTMLDivElement>(null);
   const onWheel = useForwardWheelScroll(scrollRef);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -42,9 +52,10 @@ export function AddMediaModal({
   const previewUrlRef = useRef<string | null>(null);
   previewUrlRef.current = previewUrl;
   const seedHandled = useRef<File | null>(null);
+  const sheetOpen = compact ? open : presence.mounted;
 
   useEffect(() => {
-    if (presence.mounted) return;
+    if (open) return;
     const url = previewUrlRef.current;
     if (url) URL.revokeObjectURL(url);
     setPreviewUrl(null);
@@ -56,10 +67,10 @@ export function AddMediaModal({
     setDrop(false);
     setError(null);
     seedHandled.current = null;
-  }, [presence.mounted]);
+  }, [open]);
 
   useEffect(() => {
-    if (!presence.mounted) return;
+    if (compact || !presence.mounted) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !presence.closing) onOpenChange(false);
     };
@@ -70,18 +81,7 @@ export function AddMediaModal({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [presence.mounted, presence.closing, onOpenChange]);
-
-  const reset = () => {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(null);
-    setBlob(null);
-    setName("");
-    setFocusX(0.5);
-    setFocusY(0.5);
-    setKind("image");
-    setError(null);
-  };
+  }, [compact, presence.mounted, presence.closing, onOpenChange]);
 
   const onFile = useCallback(async (file: File | null | undefined, kindHint?: Kind) => {
     if (!file) return;
@@ -113,11 +113,11 @@ export function AddMediaModal({
 
   // Seed from picker / whole-app drop - load as soon as the dialog mounts.
   useEffect(() => {
-    if (!presence.mounted || !seed?.file) return;
+    if (!sheetOpen || !seed?.file) return;
     if (seedHandled.current === seed.file) return;
     seedHandled.current = seed.file;
     void onFile(seed.file, seed.kindHint);
-  }, [presence.mounted, seed, onFile]);
+  }, [sheetOpen, seed, onFile]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -163,6 +163,123 @@ export function AddMediaModal({
     }
   };
 
+  const cancelBtn = (
+    <button type="button" className={shell.modalSecondary} onClick={() => onOpenChange(false)}>
+      Cancel
+    </button>
+  );
+  const insertBtn = (
+    <button type="button" className={shell.modalPrimary} onClick={() => void submit()} disabled={!blob || busy}>
+      {busy ? "Saving…" : "Insert"}
+    </button>
+  );
+
+  const kindPicker = (
+    <div className={styles.kindField}>
+      <span className={styles.kindLabel}>Type</span>
+      <FlipToggle
+        ariaLabel="Post type"
+        className={styles.kindToggle}
+        value={kind}
+        options={KIND_OPTIONS}
+        onChange={(value) => setKind(value as Kind)}
+      />
+    </div>
+  );
+
+  const body = (
+    <div className={`${shell.modalBody} ${styles.mediaField}`} data-sheet={compact || undefined}>
+      {!previewUrl ?
+        <button
+          type="button"
+          className={styles.upload}
+          disabled={busy}
+          data-drop={drop || undefined}
+          onClick={() => inputRef.current?.click()}
+          onDragOver={(event) => {
+            event.preventDefault();
+            if (!busy) setDrop(true);
+          }}
+          onDragLeave={() => setDrop(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDrop(false);
+            void onFile(event.dataTransfer.files?.[0] ?? null);
+          }}
+        >
+          <span className={styles.uploadLabel}>{busy ? "Reading…" : "Upload image or video"}</span>
+          <span className={styles.uploadHint}>Drop a file here, or choose one</span>
+        </button>
+      : <>
+          <figure className={styles.preview} data-sheet={compact || undefined}>
+            <div
+              className={styles.crop}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previewUrl}
+                alt=""
+                className={styles.cropImg}
+                style={{ objectPosition: focusToObjectPosition(focusX, focusY) }}
+                draggable={false}
+              />
+            </div>
+            <div className={styles.meta}>
+              <p className={styles.metaTitle}>Grid crop (3:4)</p>
+              {name ? <p className={styles.fileName}>{name}</p> : null}
+              {compact ? null : kindPicker}
+            </div>
+          </figure>
+          {compact ? kindPicker : null}
+        </>
+      }
+
+      {error ?
+        <p className={shell.modalError} role="alert">
+          {error}
+        </p>
+      : null}
+
+      <input
+        ref={inputRef}
+        className={styles.file}
+        type="file"
+        accept="image/*,video/*"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(e) => {
+          void onFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+
+  if (compact) {
+    return (
+      <BottomSheet
+        open={open}
+        onClose={() => onOpenChange(false)}
+        size="tall"
+        header={
+          <div className={sheetStyles.headerBar}>
+            <div className={sheetStyles.headerBarStart}>{cancelBtn}</div>
+            <h2 className={sheetStyles.headerTitleCenter} id="add-media-title">
+              Add
+            </h2>
+            <div className={sheetStyles.headerBarEnd}>{insertBtn}</div>
+          </div>
+        }
+      >
+        {body}
+      </BottomSheet>
+    );
+  }
+
   if (!presence.mounted || typeof document === "undefined") return null;
 
   return createPortal(
@@ -184,102 +301,13 @@ export function AddMediaModal({
         <header className={shell.modalHeader}>
           <h2 id="add-media-title">Add</h2>
           <div className={shell.modalHeaderActions}>
-            <button type="button" className={shell.modalSecondary} onClick={() => onOpenChange(false)}>
-              Cancel
-            </button>
-            <button type="button" className={shell.modalPrimary} onClick={() => void submit()} disabled={!blob || busy}>
-              {busy ? "Saving…" : "Insert"}
-            </button>
+            {cancelBtn}
+            {insertBtn}
           </div>
         </header>
 
         <div ref={scrollRef} className={shell.modalPad} data-modal-scroll data-scroll>
-          <div className={`${shell.modalBody} ${styles.mediaField}`}>
-            {!previewUrl ?
-              <button
-                type="button"
-                className={styles.upload}
-                disabled={busy}
-                data-drop={drop || undefined}
-                onClick={() => inputRef.current?.click()}
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  if (!busy) setDrop(true);
-                }}
-                onDragLeave={() => setDrop(false)}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDrop(false);
-                  void onFile(event.dataTransfer.files?.[0] ?? null);
-                }}
-              >
-                <span className={styles.uploadLabel}>{busy ? "Reading…" : "Upload image or video"}</span>
-                <span className={styles.uploadHint}>Drop a file here, or choose one</span>
-              </button>
-            : <figure className={styles.preview}>
-                <div
-                  className={styles.crop}
-                  onPointerDown={onPointerDown}
-                  onPointerMove={onPointerMove}
-                  onPointerUp={onPointerUp}
-                  onPointerCancel={onPointerUp}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={previewUrl}
-                    alt=""
-                    className={styles.cropImg}
-                    style={{ objectPosition: focusToObjectPosition(focusX, focusY) }}
-                    draggable={false}
-                  />
-                </div>
-                <div className={styles.meta}>
-                  <p className={styles.metaTitle}>Grid crop (3:4)</p>
-                  {name ? <p className={styles.fileName}>{name}</p> : null}
-                  <label className={styles.kindField}>
-                    Type
-                    <ChoiceGroup
-                      ariaLabel="Post type"
-                      value={kind}
-                      onChange={(value) => setKind(value as Kind)}
-                      options={[
-                        { value: "image", label: "Post" },
-                        { value: "carousel", label: "Carousel" },
-                        { value: "reel", label: "Reel" },
-                      ]}
-                    />
-                  </label>
-                  <div className={styles.actions}>
-                    <button type="button" className={styles.linkBtn} disabled={busy} onClick={() => inputRef.current?.click()}>
-                      Replace
-                    </button>
-                    <button type="button" className={styles.linkBtn} disabled={busy} onClick={reset}>
-                      Remove
-                    </button>
-                  </div>
-                </div>
-              </figure>
-            }
-
-            {error ?
-              <p className={shell.modalError} role="alert">
-                {error}
-              </p>
-            : null}
-
-            <input
-              ref={inputRef}
-              className={styles.file}
-              type="file"
-              accept="image/*,video/*"
-              tabIndex={-1}
-              aria-hidden
-              onChange={(e) => {
-                void onFile(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </div>
+          {body}
         </div>
       </div>
     </div>,
