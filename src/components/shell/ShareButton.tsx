@@ -9,6 +9,7 @@ import { useWorkspace } from "@/features/planner/store";
 import { PHONE_MODELS, type PhoneModelId } from "@/features/preview/devices";
 import { useIsCompact } from "@/hooks/useIsCompact";
 import { usePresence } from "@/hooks/usePresence";
+import { copyToClipboard } from "@/lib/clipboard";
 import { BottomSheet } from "./BottomSheet";
 import {
   getActiveDeviceLabel,
@@ -182,43 +183,70 @@ export function ShareButton({ variant = "row" }: { variant?: "row" | "icon" }) {
     setViewMode("mobile");
   };
 
-  const onCopyLink = async () => {
+  const createShareUrl = useCallback(async () => {
+    if (shareUrl) return shareUrl;
+    if (!snapshot) throw new Error("Nothing to share.");
+    const payload = await buildSharePayload({
+      snapshot,
+      planned,
+      viewMode,
+      phoneModelId,
+      phoneScaleMode,
+    });
+    const response = await fetch("/api/share", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = (await response.json().catch(() => null)) as
+      | { id?: string; url?: string; error?: string }
+      | null;
+    if (!response.ok || !data?.url) {
+      throw new Error(data?.error ?? "Could not create share link.");
+    }
+    return new URL(data.url, window.location.origin).toString();
+  }, [shareUrl, snapshot, planned, viewMode, phoneModelId, phoneScaleMode]);
+
+  const onCopyLink = () => {
     if (!snapshot || busy || copied) return;
     setBusy("link");
     setError(null);
-    setShareUrl(null);
-    try {
-      const payload = await buildSharePayload({
-        snapshot,
-        planned,
-        viewMode,
-        phoneModelId,
-        phoneScaleMode,
-      });
-      const response = await fetch("/api/share", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = (await response.json().catch(() => null)) as
-        | { id?: string; url?: string; error?: string }
-        | null;
-      if (!response.ok || !data?.url) {
-        throw new Error(data?.error ?? "Could not create share link.");
-      }
-      const absolute = new URL(data.url, window.location.origin).toString();
+
+    // Start URL work immediately; ClipboardItem can keep user activation across await.
+    const urlPromise = createShareUrl();
+
+    void (async () => {
       try {
-        await navigator.clipboard.writeText(absolute);
-        setCopied(true);
-      } catch {
-        // Clipboard blocked - show the URL for manual copy (not as an error).
+        if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+          try {
+            await navigator.clipboard.write([
+              new ClipboardItem({
+                "text/plain": urlPromise.then(
+                  (url) => new Blob([url], { type: "text/plain" }),
+                ),
+              }),
+            ]);
+            const absolute = await urlPromise;
+            setShareUrl(absolute);
+            setCopied(true);
+            return;
+          } catch {
+            // Fall through to plain copy helpers.
+          }
+        }
+
+        const absolute = await urlPromise;
         setShareUrl(absolute);
+        if (await copyToClipboard(absolute)) {
+          setCopied(true);
+        }
+        // If copy failed, URL stays visible for manual select/copy.
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Share failed.");
+      } finally {
+        setBusy(null);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Share failed.");
-    } finally {
-      setBusy(null);
-    }
+    })();
   };
 
   const onDownload = async (deviceId: PreviewDeviceId) => {
@@ -292,7 +320,7 @@ export function ShareButton({ variant = "row" }: { variant?: "row" | "icon" }) {
             className={styles.item}
             role="menuitem"
             disabled={busy !== null || copied}
-            onClick={() => void onCopyLink()}
+            onClick={onCopyLink}
           >
             <span className={styles.copyLabel} data-copied={copied || undefined}>
               <span className={styles.copyFace} data-face="idle">
