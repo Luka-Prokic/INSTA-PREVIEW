@@ -5,6 +5,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { createPortal } from "react-dom";
 import { useWorkspace } from "@/features/planner/store";
 import { useForwardWheelScroll } from "@/hooks/useForwardWheelScroll";
+import { useIsCompact } from "@/hooks/useIsCompact";
+import { BottomSheet } from "./BottomSheet";
+import sheetStyles from "./BottomSheet.module.css";
 import shell from "./Shell.module.css";
 import styles from "./ConnectForm.module.css";
 import motion from "./ModalMotion.module.css";
@@ -28,6 +31,7 @@ export function ConnectForm({
     status,
     error,
   } = useWorkspace();
+  const compact = useIsCompact();
   const [showToken, setShowToken] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [cardHeight, setCardHeight] = useState<number | null>(null);
@@ -38,6 +42,7 @@ export function ConnectForm({
   const busy = status === "loading";
   const dismissible = variant === "dialog" && Boolean(onClose);
   const canLoad = Boolean(usernameInput.trim()) && !busy;
+  const useSheet = variant === "dialog" && compact;
 
   const submit = useCallback(() => {
     if (!canLoad) return;
@@ -45,11 +50,12 @@ export function ConnectForm({
   }, [canLoad, connectProfile, usernameInput, tokenInput]);
 
   const measure = useCallback(() => {
+    if (useSheet) return;
     const el = cardRef.current;
     if (!el) return;
     const header = el.querySelector("header");
     const scroll = el.querySelector("[data-modal-scroll]");
-    // Never touch the card's height style here — setting it to "auto" cancels CSS transitions.
+    // Never touch the card's height style here: setting it to "auto" cancels CSS transitions.
     let body = 0;
     if (scroll instanceof HTMLElement) {
       const snap = {
@@ -81,7 +87,7 @@ export function ConnectForm({
     setNeedsScroll(total > max);
     const next = Math.max(1, Math.ceil(Math.min(total, max)));
     setCardHeight((prev) => (prev === next ? prev : next));
-  }, []);
+  }, [useSheet]);
 
   // Lock height on mount before paint.
   useLayoutEffect(() => {
@@ -90,6 +96,7 @@ export function ConnectForm({
 
   // Content changes: wait two frames so the previous height is painted, then tween.
   useEffect(() => {
+    if (useSheet) return;
     let inner = 0;
     const outer = window.requestAnimationFrame(() => {
       inner = window.requestAnimationFrame(() => measure());
@@ -98,13 +105,14 @@ export function ConnectForm({
       window.cancelAnimationFrame(outer);
       window.cancelAnimationFrame(inner);
     };
-  }, [advancedOpen, error, showToken, busy, canLoad, measure]);
+  }, [advancedOpen, error, showToken, busy, canLoad, measure, useSheet]);
 
   useEffect(() => {
+    if (useSheet) return;
     const scroll = scrollRef.current;
     if (!scroll || typeof ResizeObserver === "undefined") return;
     let raf = 0;
-    // Observe only the body — observing the card itself retriggers on every tween frame.
+    // Observe only the body: observing the card itself retriggers on every tween frame.
     const ro = new ResizeObserver(() => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => measure());
@@ -114,10 +122,10 @@ export function ConnectForm({
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [measure]);
+  }, [measure, useSheet]);
 
   useEffect(() => {
-    if (variant !== "dialog" || !dismissible) return;
+    if (variant !== "dialog" || !dismissible || useSheet) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !closing) onClose?.();
     };
@@ -128,7 +136,127 @@ export function ConnectForm({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [variant, dismissible, closing, onClose]);
+  }, [variant, dismissible, closing, onClose, useSheet]);
+
+  const form = (
+    <form
+      id="connect-form"
+      className={styles.form}
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+    >
+      <label className={shell.field} htmlFor="ig-username">
+        <span className={styles.handle} data-disabled={busy || undefined}>
+          <span className={styles.handleAt} aria-hidden>
+            @
+          </span>
+          <input
+            id="ig-username"
+            name="username"
+            className={styles.handleInput}
+            autoComplete="username"
+            placeholder="username"
+            value={usernameInput}
+            onChange={(e) => setUsernameInput(e.target.value.replace(/^@+/, ""))}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              submit();
+            }}
+            disabled={busy}
+            autoFocus={variant === "dialog"}
+          />
+        </span>
+      </label>
+
+      <details
+        className={styles.advanced}
+        open={advancedOpen}
+        onToggle={(e) => setAdvancedOpen((e.target as HTMLDetailsElement).open)}
+      >
+        <summary>
+          Advanced
+          <IonIcon name={advancedOpen ? "chevron-up-outline" : "chevron-down-outline"} />
+        </summary>
+        <div className={styles.advancedBody}>
+          <label className={shell.field}>
+            Access token
+            <div className={styles.password}>
+              <input
+                id="ig-token"
+                name="token"
+                autoComplete="off"
+                spellCheck={false}
+                type={showToken ? "text" : "password"}
+                placeholder="IGAA…"
+                value={tokenInput}
+                onChange={(e) => setTokenInput(e.target.value)}
+                disabled={busy}
+              />
+              <button
+                type="button"
+                className={styles.toggle}
+                onClick={() => setShowToken((v) => !v)}
+                tabIndex={-1}
+              >
+                {showToken ? "Hide" : "Show"}
+              </button>
+            </div>
+          </label>
+        </div>
+      </details>
+
+      {error ?
+        <p className={shell.modalError} role="alert">
+          {error}
+        </p>
+      : null}
+
+      <button
+        type="button"
+        className={styles.blankLink}
+        disabled={busy || !usernameInput.trim()}
+        onClick={() => void startBlankProfile(usernameInput)}
+      >
+        Blank grid
+      </button>
+    </form>
+  );
+
+  const headerActions = (
+    <>
+      <button type="submit" form="connect-form" className={shell.modalPrimary} disabled={!canLoad}>
+        {busy ? "Loading…" : "Load profile"}
+      </button>
+      {dismissible && !useSheet ?
+        <button type="button" className={shell.modalClose} aria-label="Close" onClick={onClose}>
+          <IonIcon name="close-outline" />
+        </button>
+      : null}
+    </>
+  );
+
+  if (useSheet) {
+    return (
+      <BottomSheet
+        open={!closing}
+        onClose={() => onClose?.()}
+        size="tall"
+        header={
+          <>
+            <h2 className={sheetStyles.headerTitle} id="connect-title">
+              Connect profile
+            </h2>
+            <div className={sheetStyles.headerActions}>{headerActions}</div>
+          </>
+        }
+      >
+        {form}
+      </BottomSheet>
+    );
+  }
 
   const dialogMotion =
     variant === "dialog" ? (closing ? motion.dialogClosing : motion.dialog) : undefined;
@@ -145,16 +273,7 @@ export function ConnectForm({
     >
       <header className={shell.modalHeader}>
         <h2 id="connect-title">Connect profile</h2>
-        <div className={shell.modalHeaderActions}>
-          <button type="submit" form="connect-form" className={shell.modalPrimary} disabled={!canLoad}>
-            {busy ? "Loading…" : "Load profile"}
-          </button>
-          {dismissible ?
-            <button type="button" className={shell.modalClose} aria-label="Close" onClick={onClose}>
-              <IonIcon name="close-outline" />
-            </button>
-          : null}
-        </div>
+        <div className={shell.modalHeaderActions}>{headerActions}</div>
       </header>
 
       <div
@@ -163,90 +282,7 @@ export function ConnectForm({
         data-modal-scroll
         data-scroll={needsScroll || undefined}
       >
-        <form
-          id="connect-form"
-          className={styles.form}
-          onSubmit={(event) => {
-            event.preventDefault();
-            submit();
-          }}
-        >
-          <label className={shell.field} htmlFor="ig-username">
-            <span className={styles.handle} data-disabled={busy || undefined}>
-              <span className={styles.handleAt} aria-hidden>
-                @
-              </span>
-              <input
-                id="ig-username"
-                name="username"
-                className={styles.handleInput}
-                autoComplete="username"
-                placeholder="username"
-                value={usernameInput}
-                onChange={(e) => setUsernameInput(e.target.value.replace(/^@+/, ""))}
-                onKeyDown={(e) => {
-                  if (e.key !== "Enter") return;
-                  e.preventDefault();
-                  submit();
-                }}
-                disabled={busy}
-                autoFocus={variant === "dialog"}
-              />
-            </span>
-          </label>
-
-          <details
-            className={styles.advanced}
-            open={advancedOpen}
-            onToggle={(e) => setAdvancedOpen((e.target as HTMLDetailsElement).open)}
-          >
-            <summary>
-              Advanced
-              <IonIcon name={advancedOpen ? "chevron-up-outline" : "chevron-down-outline"} />
-            </summary>
-            <div className={styles.advancedBody}>
-              <label className={shell.field}>
-                Access token
-                <div className={styles.password}>
-                  <input
-                    id="ig-token"
-                    name="token"
-                    autoComplete="off"
-                    spellCheck={false}
-                    type={showToken ? "text" : "password"}
-                    placeholder="IGAA…"
-                    value={tokenInput}
-                    onChange={(e) => setTokenInput(e.target.value)}
-                    disabled={busy}
-                  />
-                  <button
-                    type="button"
-                    className={styles.toggle}
-                    onClick={() => setShowToken((v) => !v)}
-                    tabIndex={-1}
-                  >
-                    {showToken ? "Hide" : "Show"}
-                  </button>
-                </div>
-              </label>
-            </div>
-          </details>
-
-          {error ?
-            <p className={shell.modalError} role="alert">
-              {error}
-            </p>
-          : null}
-
-          <button
-            type="button"
-            className={styles.blankLink}
-            disabled={busy || !usernameInput.trim()}
-            onClick={() => void startBlankProfile(usernameInput)}
-          >
-            Blank grid
-          </button>
-        </form>
+        {form}
       </div>
     </div>
   );

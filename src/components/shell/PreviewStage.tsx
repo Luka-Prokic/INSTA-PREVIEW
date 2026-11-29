@@ -1,6 +1,8 @@
 "use client";
 
 import { useWorkspace } from "@/features/planner/store";
+import { MobileProfile } from "@/features/preview/mobile/MobileProfile";
+import { useIsCompact } from "@/hooks/useIsCompact";
 import { DeviceCarousel } from "./DeviceCarousel";
 import styles from "./Shell.module.css";
 
@@ -8,13 +10,14 @@ export function PreviewStage() {
   const {
     snapshot,
     planned,
-    editMode,
     previewTab,
     setPreviewTab,
     status,
     error,
     setConnectOpen,
+    setSidebarOpen,
   } = useWorkspace();
+  const compact = useIsCompact();
 
   if (!snapshot) {
     return (
@@ -33,6 +36,27 @@ export function PreviewStage() {
     );
   }
 
+  if (compact) {
+    return (
+      <div className={styles.stageMobile}>
+        {status === "loading" ?
+          <div className={styles.loading}>
+            <p className={styles.muted}>Importing profile…</p>
+          </div>
+        : null}
+        <MobileProfile
+          snapshot={snapshot}
+          planned={planned}
+          editMode={false}
+          tab={previewTab}
+          onTabChange={setPreviewTab}
+          variant="app"
+          onOpenMenu={() => setSidebarOpen(true)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className={styles.stage}>
       {status === "loading" ?
@@ -43,7 +67,7 @@ export function PreviewStage() {
       <DeviceCarousel
         snapshot={snapshot}
         planned={planned}
-        editMode={editMode}
+        editMode={false}
         tab={previewTab}
         onTabChange={setPreviewTab}
       />

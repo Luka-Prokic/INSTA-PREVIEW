@@ -19,7 +19,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { IonIcon, usePointerTilt } from "@/lib/caka-admin";
+import { IonIcon } from "@/lib/caka-admin";
 import { SharedImage } from "@/features/preview/SharedImage";
 import { mergeGrid } from "@/features/planner/mergeGrid";
 import type { GridItem, PlannedKind } from "@/features/planner/types";
@@ -32,7 +32,9 @@ import {
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
 } from "react";
+import { useIsCompact } from "@/hooks/useIsCompact";
 import { AddPostIcon, RemoveIcon, TrashIcon } from "./PlanIcons";
+import { BottomSheet } from "./BottomSheet";
 import { PopupMenu, popupMenuStyles as pop, type PopupAnchor } from "./PopupMenu";
 import sideStyles from "./AppSidebar.module.css";
 import styles from "./PlannedList.module.css";
@@ -70,20 +72,26 @@ type MenuState = {
   anchor: PopupAnchor;
 };
 
+function statusLabel(item: GridItem) {
+  if (item.source === "planned") return "Planned";
+  if (item.pinned) return "Pinned";
+  return "Published";
+}
+
 function SortableRow({
   item,
-  label,
   menuOpen,
   onOpenMenu,
 }: {
   item: GridItem;
-  label: string;
   menuOpen: boolean;
   onOpenMenu: (id: string, rect: DOMRect) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
   });
+  const type = kindLabel(item.kind);
+  const status = statusLabel(item);
   const style: CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -108,26 +116,22 @@ function SortableRow({
     >
       <div
         className={styles.item}
-        data-tilt=""
-        data-tilt-max={isDragging ? "0" : undefined}
         data-active={menuOpen || undefined}
+        data-planned={item.source === "planned" || undefined}
         role="button"
         tabIndex={-1}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        aria-label={`${label}, options`}
+        aria-label={`${type}, ${status}, options`}
       >
-        <span className={styles.handle} aria-hidden>
-          ⠿
-        </span>
         <SharedImage image={item.image} alt="" className={styles.thumb} />
         <div className={styles.meta}>
-          <span className={styles.name}>{label}</span>
-          <span className={styles.kind}>
-            {kindLabel(item.kind)}
-            {item.source === "planned" ? " · Planned" : item.pinned ? " · Pinned" : " · Published"}
+          <span className={styles.name}>{type}</span>
+          <span className={styles.status} data-planned={item.source === "planned" || undefined}>
+            {status}
           </span>
         </div>
+        <IonIcon name="ellipsis-horizontal-outline" />
       </div>
     </li>
   );
@@ -225,22 +229,18 @@ function RailAddTrash({
   );
 }
 
-function ItemOptionsMenu({
+function ItemOptionsBody({
   item,
-  open,
-  anchor,
   onClose,
 }: {
   item: GridItem;
-  open: boolean;
-  anchor: PopupAnchor | null;
   onClose: () => void;
 }) {
   const { setItemKind, setItemPinned, removeGridItem } = useWorkspace();
   const kind = toPlannedKind(item.kind);
 
   return (
-    <PopupMenu open={open} onClose={onClose} anchor={anchor} ariaLabel="Post options">
+    <>
       <p className={pop.sectionTitle}>Type</p>
       {KIND_OPTIONS.map((option) => {
         const selected = kind === option.value;
@@ -285,6 +285,34 @@ function ItemOptionsMenu({
       >
         <span>Remove</span>
       </button>
+    </>
+  );
+}
+
+function ItemOptionsMenu({
+  item,
+  open,
+  anchor,
+  onClose,
+}: {
+  item: GridItem;
+  open: boolean;
+  anchor: PopupAnchor | null;
+  onClose: () => void;
+}) {
+  const compact = useIsCompact();
+
+  if (compact) {
+    return (
+      <BottomSheet open={open} onClose={onClose} title="Post options">
+        <ItemOptionsBody item={item} onClose={onClose} />
+      </BottomSheet>
+    );
+  }
+
+  return (
+    <PopupMenu open={open} onClose={onClose} anchor={anchor} ariaLabel="Post options">
+      <ItemOptionsBody item={item} onClose={onClose} />
     </PopupMenu>
   );
 }
@@ -301,15 +329,18 @@ export function PlannedList({
   const { planned, snapshot, gridOrder, reorderGrid, removeGridItem } = useWorkspace();
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const items = mergeGrid(snapshot?.fields.media.value, planned, "posts", gridOrder);
-  const plannedNames = new Map(planned.map((p) => [p.id, p.name]));
-  const listRef = useRef<HTMLUListElement>(null);
-  usePointerTilt(listRef, { tilt: `.${styles.item}` });
-
   const [menu, setMenu] = useState<MenuState | null>(null);
+  /** Kept after close so BottomSheet / PopupMenu can finish their exit animation. */
+  const [menuItem, setMenuItem] = useState<GridItem | null>(null);
   const [railDragging, setRailDragging] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const skipClick = useRef(false);
-  const menuItem = menu ? items.find((i) => i.id === menu.id) : undefined;
+
+  useEffect(() => {
+    if (!menu) return;
+    const item = items.find((i) => i.id === menu.id);
+    if (item) setMenuItem(item);
+  }, [menu, items]);
 
   const closeMenu = useCallback(() => setMenu(null), []);
   const clearPending = useCallback(() => setPendingDeleteId(null), []);
@@ -429,16 +460,11 @@ export function PlannedList({
                 ))}
               </ul>
             </div>
-          : <ul ref={listRef} className={styles.list} aria-label="Content order">
+          : <ul className={styles.list} aria-label="Content order">
               {items.map((item) => (
                 <SortableRow
                   key={item.id}
                   item={item}
-                  label={
-                    item.source === "planned" ?
-                      (plannedNames.get(item.id) ?? kindLabel(item.kind))
-                    : kindLabel(item.kind)
-                  }
                   menuOpen={menu?.id === item.id}
                   onOpenMenu={openMenu}
                 />

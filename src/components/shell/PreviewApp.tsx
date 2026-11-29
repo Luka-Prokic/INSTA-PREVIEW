@@ -1,7 +1,7 @@
 "use client";
 
-import { mountPointerSwipe } from "@/lib/caka-admin";
 import { usePresence } from "@/hooks/usePresence";
+import { useIsCompact } from "@/hooks/useIsCompact";
 import { useWorkspace } from "@/features/planner/store";
 import { useEffect, useRef } from "react";
 import { AppSidebar } from "./AppSidebar";
@@ -12,23 +12,31 @@ import { PreviewToolbar } from "./PreviewToolbar";
 import styles from "./Shell.module.css";
 
 export function PreviewApp() {
-  const { sidebarOpen, connectOpen, setConnectOpen, snapshot, hydrated } = useWorkspace();
+  const { sidebarOpen, setSidebarOpen, connectOpen, setConnectOpen, snapshot, hydrated } =
+    useWorkspace();
+  const compact = useIsCompact();
   const dialogOpen = Boolean(connectOpen && snapshot);
   const dialog = usePresence(dialogOpen);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const wasCompact = useRef(false);
 
+  // Mobile starts with the preview fullscreen; sheet opens from the = menu.
   useEffect(() => {
-    const node = rootRef.current;
-    if (!node) return;
-    return mountPointerSwipe(node);
-  }, []);
+    if (compact && !wasCompact.current) {
+      setSidebarOpen(false);
+    }
+    wasCompact.current = compact;
+  }, [compact, setSidebarOpen]);
 
   return (
     <MediaIntake>
-      <div ref={rootRef} className={`adminRoot ${styles.root}`} data-rail={!sidebarOpen || undefined}>
+      <div
+        className={`adminRoot ${styles.root}`}
+        data-rail={!sidebarOpen || undefined}
+        data-compact={compact || undefined}
+      >
         <AppSidebar />
         <div className={styles.main}>
-          <PreviewToolbar />
+          {compact ? null : <PreviewToolbar />}
           <div className={styles.previewArea}>
             {!hydrated ?
               <div className={styles.empty}>

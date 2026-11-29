@@ -87,7 +87,7 @@ function MobileChrome({
 }) {
   return (
     <>
-      <StatusBar height={statusBarH} face={face} />
+      {statusBarH > 0 ? <StatusBar height={statusBarH} face={face} /> : null}
       <div className={styles.viewerMain}>{children}</div>
       {homeIndicator ?
         <div className={styles.homeIndicator}>

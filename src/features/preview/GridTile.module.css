@@ -76,7 +76,7 @@
   pointer-events: none;
 }
 
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (min-width: 769px) {
   .tile:hover .hover {
     opacity: 1;
   }

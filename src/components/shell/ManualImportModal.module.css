@@ -36,9 +36,21 @@
   cursor: grab;
 }
 
-.highlightHandle:hover {
-  color: var(--color-ink);
-  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+@media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+  .highlightHandle:hover {
+    color: var(--color-ink);
+    background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+  }
+
+  .highlightCoverBtn:hover .highlightCover {
+    filter: brightness(0.45);
+  }
+
+  .highlightCoverBtn:hover .highlightEditLabel {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
 }
 
 .highlightHandle:active {
@@ -103,12 +115,10 @@
     transform var(--t-focus) var(--ease-focus);
 }
 
-.highlightCoverBtn:hover .highlightCover,
 .highlightCoverBtn:focus-visible .highlightCover {
   filter: brightness(0.45);
 }
 
-.highlightCoverBtn:hover .highlightEditLabel,
 .highlightCoverBtn:focus-visible .highlightEditLabel {
   opacity: 1;
   filter: blur(0);

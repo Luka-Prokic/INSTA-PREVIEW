@@ -91,10 +91,6 @@
   cursor: pointer;
 }
 
-.blankLink:hover:not(:disabled) {
-  color: var(--color-ink);
-}
-
 .blankLink:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -120,10 +116,6 @@
 
 .advanced > summary::-webkit-details-marker {
   display: none;
-}
-
-.advanced > summary:hover {
-  color: var(--color-ink);
 }
 
 .advanced > summary :global(.adminIcon) {
@@ -178,9 +170,19 @@
   border-radius: 8px;
 }
 
-.toggle:hover {
-  color: var(--color-ink);
-  background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+@media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+  .blankLink:hover:not(:disabled) {
+    color: var(--color-ink);
+  }
+
+  .advanced > summary:hover {
+    color: var(--color-ink);
+  }
+
+  .toggle:hover {
+    color: var(--color-ink);
+    background: color-mix(in srgb, var(--color-ink) 6%, transparent);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

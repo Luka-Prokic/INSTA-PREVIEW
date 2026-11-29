@@ -1,0 +1,416 @@
+"use client";
+
+import { usePresence } from "@/hooks/usePresence";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import styles from "./BottomSheet.module.css";
+
+const EXIT_MS = 440;
+const DISMISS_PX = 96;
+const DISMISS_VELOCITY = 0.42; // px / ms
+const DRAG_THRESHOLD = 6;
+const HEIGHT_MS = 480;
+
+export type BottomSheetSize = "default" | "tall" | "fullscreen";
+
+function maxHeightFor(size: BottomSheetSize) {
+  if (size === "fullscreen") return window.innerHeight;
+  if (size === "tall") return Math.min(window.innerHeight * 0.92, 52 * 16);
+  return Math.min(window.innerHeight * 0.78, 36 * 16);
+}
+
+/**
+ * Web bottom sheet (gorhom-style): springy rise, height tween, handle drag dismiss.
+ */
+export function BottomSheet({
+  open,
+  onClose,
+  title,
+  header,
+  size = "default",
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title?: string;
+  /** Custom header row (replaces title). */
+  header?: ReactNode;
+  size?: BottomSheetSize;
+  children: ReactNode;
+}) {
+  const presence = usePresence(open, EXIT_MS);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const motionRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const chromeRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const dragY = useRef(0);
+  const startY = useRef(0);
+  const lastY = useRef(0);
+  const lastT = useRef(0);
+  const velocity = useRef(0);
+  const tracking = useRef(false);
+  const dragging = useRef(false);
+  const fromHandle = useRef(false);
+  const pointerId = useRef<number | null>(null);
+  const closingRef = useRef(false);
+  const settledRef = useRef(false);
+
+  const [sheetHeight, setSheetHeight] = useState<number | null>(null);
+  const [heightReady, setHeightReady] = useState(false);
+
+  useEffect(() => {
+    closingRef.current = presence.closing;
+  }, [presence.closing]);
+
+  useEffect(() => {
+    if (!presence.mounted) {
+      setSheetHeight(null);
+      setHeightReady(false);
+      settledRef.current = false;
+      return;
+    }
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [presence.mounted]);
+
+  useEffect(() => {
+    if (!presence.mounted) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [presence.mounted, onClose]);
+
+  const measureHeight = useCallback(() => {
+    if (size === "fullscreen") {
+      setSheetHeight(window.innerHeight);
+      return;
+    }
+    const sheet = sheetRef.current;
+    const chrome = chromeRef.current;
+    const body = bodyRef.current;
+    if (!sheet || !body) return;
+
+    const snap = {
+      height: body.style.height,
+      flex: body.style.flex,
+      minHeight: body.style.minHeight,
+      maxHeight: body.style.maxHeight,
+      overflow: body.style.overflow,
+    };
+    body.style.height = "auto";
+    body.style.flex = "0 0 auto";
+    body.style.minHeight = "auto";
+    body.style.maxHeight = "none";
+    body.style.overflow = "visible";
+    const bodyH = body.scrollHeight;
+    body.style.height = snap.height;
+    body.style.flex = snap.flex;
+    body.style.minHeight = snap.minHeight;
+    body.style.maxHeight = snap.maxHeight;
+    body.style.overflow = snap.overflow;
+
+    const chromeH = chrome?.offsetHeight ?? 0;
+    const cs = getComputedStyle(sheet);
+    const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    const borderY = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+    const max = maxHeightFor(size);
+    const next = Math.max(120, Math.ceil(Math.min(chromeH + bodyH + padY + borderY, max)));
+    setSheetHeight((prev) => (prev === next ? prev : next));
+  }, [size]);
+
+  useLayoutEffect(() => {
+    if (!presence.mounted || presence.closing) return;
+    measureHeight();
+    const id = window.requestAnimationFrame(() => setHeightReady(true));
+    return () => window.cancelAnimationFrame(id);
+  }, [presence.mounted, presence.closing, measureHeight, children, title, header, size]);
+
+  useEffect(() => {
+    if (!presence.mounted || typeof ResizeObserver === "undefined") return;
+    const body = bodyRef.current;
+    if (!body) return;
+    let raf = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => measureHeight());
+    });
+    ro.observe(body);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, [presence.mounted, measureHeight, children]);
+
+  const settleEnter = useCallback(() => {
+    const motion = motionRef.current;
+    if (!motion || settledRef.current) return;
+    settledRef.current = true;
+    motion.style.animation = "none";
+    motion.style.transform = "translate3d(0, 0, 0)";
+  }, []);
+
+  useEffect(() => {
+    if (!presence.mounted || presence.closing) return;
+    const motion = motionRef.current;
+    if (!motion) return;
+    const onEnd = (event: AnimationEvent) => {
+      if (event.target !== motion) return;
+      settleEnter();
+    };
+    motion.addEventListener("animationend", onEnd);
+    const fallback = window.setTimeout(settleEnter, 600);
+    return () => {
+      motion.removeEventListener("animationend", onEnd);
+      window.clearTimeout(fallback);
+    };
+  }, [presence.mounted, presence.closing, settleEnter]);
+
+  const applyDrag = useCallback((y: number) => {
+    const motion = motionRef.current;
+    const sheet = sheetRef.current;
+    const root = rootRef.current;
+    if (!motion || !root) return;
+    // Soft rubber-band upward; free drag downward.
+    const clamped = y < 0 ? y * 0.18 : y;
+    dragY.current = Math.max(0, y);
+    const h = Math.max(sheet?.offsetHeight ?? 0, 1);
+    const p = Math.min(1, Math.max(0, clamped) / (h * 0.85));
+    motion.style.transform = `translate3d(0, ${clamped}px, 0)`;
+    root.style.setProperty("--sheet-drag", String(p));
+  }, []);
+
+  const clearDragStyles = useCallback(() => {
+    const motion = motionRef.current;
+    const root = rootRef.current;
+    if (motion) {
+      motion.style.transform = "translate3d(0, 0, 0)";
+      motion.style.transition = "";
+    }
+    if (root) {
+      root.style.removeProperty("--sheet-drag");
+      delete root.dataset.dragOut;
+      delete root.dataset.dragging;
+    }
+    dragY.current = 0;
+  }, []);
+
+  const springBack = useCallback(() => {
+    const motion = motionRef.current;
+    const root = rootRef.current;
+    if (!motion) return;
+    motion.style.transition = `transform ${HEIGHT_MS}ms cubic-bezier(0.22, 1.35, 0.36, 1)`;
+    motion.style.transform = "translate3d(0, 0, 0)";
+    if (root) {
+      root.style.setProperty("--sheet-drag", "0");
+      delete root.dataset.dragging;
+    }
+    window.setTimeout(() => {
+      if (motion) motion.style.transition = "";
+      dragY.current = 0;
+    }, HEIGHT_MS + 20);
+  }, []);
+
+  const finishDismiss = useCallback(() => {
+    const motion = motionRef.current;
+    const sheet = sheetRef.current;
+    const root = rootRef.current;
+    const h = Math.max(sheet?.offsetHeight ?? 0, window.innerHeight * 0.4);
+    if (root) {
+      root.dataset.dragOut = "";
+      root.style.setProperty("--sheet-drag", "1");
+      delete root.dataset.dragging;
+    }
+    if (motion) {
+      motion.style.transition = "transform 400ms cubic-bezier(0.4, 0.05, 0.2, 1)";
+      motion.style.transform = `translate3d(0, ${h + 48}px, 0)`;
+    }
+    onClose();
+  }, [onClose]);
+
+  const endTracking = () => {
+    tracking.current = false;
+    dragging.current = false;
+    pointerId.current = null;
+    fromHandle.current = false;
+  };
+
+  const onPointerDown = (event: ReactPointerEvent, handle: boolean) => {
+    if (closingRef.current || tracking.current) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+
+    if (!handle) {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("button, a, input, textarea, select, [role='menuitem']")) return;
+      const body = bodyRef.current;
+      if (body && body.scrollTop > 1) return;
+    }
+
+    settleEnter();
+    tracking.current = true;
+    dragging.current = false;
+    fromHandle.current = handle;
+    pointerId.current = event.pointerId;
+    startY.current = event.clientY;
+    lastY.current = event.clientY;
+    lastT.current = performance.now();
+    velocity.current = 0;
+    dragY.current = 0;
+
+    try {
+      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const onPointerMove = (event: ReactPointerEvent) => {
+    if (!tracking.current) return;
+    if (pointerId.current != null && event.pointerId !== pointerId.current) return;
+
+    const dy = event.clientY - startY.current;
+    const now = performance.now();
+    const dt = Math.max(1, now - lastT.current);
+    velocity.current = (event.clientY - lastY.current) / dt;
+    lastY.current = event.clientY;
+    lastT.current = now;
+
+    if (!dragging.current) {
+      const threshold = fromHandle.current ? 2 : DRAG_THRESHOLD;
+      if (Math.abs(dy) < threshold) return;
+      if (!fromHandle.current && dy < 0) {
+        endTracking();
+        return;
+      }
+      dragging.current = true;
+      const motion = motionRef.current;
+      const root = rootRef.current;
+      if (motion) {
+        motion.style.animation = "none";
+        motion.style.transition = "none";
+      }
+      if (root) root.dataset.dragging = "";
+      // Prevent body scroll fighting the drag.
+      if (bodyRef.current) bodyRef.current.style.overflow = "hidden";
+    }
+
+    if (fromHandle.current) {
+      applyDrag(dy);
+      return;
+    }
+    applyDrag(Math.max(0, dy));
+  };
+
+  const onPointerUp = (event: ReactPointerEvent) => {
+    if (!tracking.current) return;
+    if (pointerId.current != null && event.pointerId !== pointerId.current) return;
+
+    const wasDragging = dragging.current;
+    const y = dragY.current;
+    const v = velocity.current;
+    endTracking();
+
+    if (bodyRef.current) bodyRef.current.style.overflow = "";
+
+    if (!wasDragging) return;
+
+    const shouldDismiss = y > DISMISS_PX || v > DISMISS_VELOCITY;
+    if (shouldDismiss) {
+      finishDismiss();
+      return;
+    }
+    springBack();
+  };
+
+  if (!presence.mounted || typeof document === "undefined") return null;
+
+  const heightStyle =
+    size === "fullscreen" ? { height: "100dvh" as const }
+    : sheetHeight != null ? { height: sheetHeight }
+    : undefined;
+
+  return createPortal(
+    <div
+      ref={rootRef}
+      className={styles.root}
+      data-closing={presence.closing || undefined}
+      role="presentation"
+    >
+      <button
+        type="button"
+        className={styles.backdrop}
+        aria-label="Dismiss"
+        onClick={() => {
+          clearDragStyles();
+          onClose();
+        }}
+      />
+      <div ref={motionRef} className={styles.motion}>
+        <div
+          ref={sheetRef}
+          className={styles.sheet}
+          data-size={size === "default" ? undefined : size}
+          data-ready={heightReady || undefined}
+          role="dialog"
+          aria-modal="true"
+          aria-label={title ?? "Options"}
+          style={heightStyle}
+          onPointerDown={(e) => {
+            if ((e.target as HTMLElement).closest(`.${styles.handleHit}`)) return;
+            if ((e.target as HTMLElement).closest(`.${styles.chrome}`)) {
+              onPointerDown(e, true);
+              return;
+            }
+            onPointerDown(e, false);
+          }}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        >
+          <div ref={chromeRef} className={styles.chrome}>
+            <div
+              className={styles.handleHit}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                onPointerDown(e, true);
+              }}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+            >
+              <div className={styles.handle} aria-hidden />
+            </div>
+            {header ?
+              <div className={styles.header}>{header}</div>
+            : title ?
+              <div className={styles.headerBar}>
+                <div className={styles.headerBarStart} aria-hidden />
+                <h2 className={styles.headerTitleCenter}>{title}</h2>
+                <div className={styles.headerBarEnd} aria-hidden />
+              </div>
+            : null}
+          </div>
+          <div ref={bodyRef} className={styles.body}>
+            {children}
+          </div>
+        </div>
+        {/* Fills the gap under the sheet when dragged up / spring overshoot */}
+        <div className={styles.tail} aria-hidden />
+      </div>
+    </div>,
+    document.body,
+  );
+}

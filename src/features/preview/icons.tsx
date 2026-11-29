@@ -174,6 +174,16 @@ export function MoreIcon(props: IconProps) {
   );
 }
 
+/** Two-line = hamburger (same geometry as shell MenuEqualsIcon). */
+export function MenuEqualsIcon(props: IconProps) {
+  return (
+    <svg {...svg({ strokeWidth: 1.75, ...props })}>
+      <path d="M5 9h14" />
+      <path d="M5 15h14" />
+    </svg>
+  );
+}
+
 export function HomeIcon(props: IconProps) {
   return (
     <svg {...svg(props)}>

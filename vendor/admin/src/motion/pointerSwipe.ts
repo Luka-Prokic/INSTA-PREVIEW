@@ -1,4 +1,4 @@
-// @ts-nocheck — compiled under CAKA-CMS; pulled into this app via tilt/swipe imports.
+// @ts-nocheck - compiled under CAKA-CMS; pulled into this app via tilt/swipe imports.
 import { motionReduced, pointerLayout } from "./usePointerTilt";
 
 /**

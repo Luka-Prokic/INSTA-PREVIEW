@@ -100,7 +100,7 @@ const initial: State = {
   planned: [],
   gridOrder: null,
   viewMode: "mobile",
-  editMode: true,
+  editMode: false,
   sidebarOpen: true,
   phoneModelId: DEFAULT_PHONE_MODEL_ID,
   phoneScaleMode: DEFAULT_PHONE_SCALE_MODE,
@@ -234,7 +234,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
             saved?.viewMode === "bare" ?
               saved.viewMode
             : "mobile",
-          editMode: saved?.editMode ?? true,
+          editMode: false,
           sidebarOpen: saved?.sidebarOpen ?? true,
           phoneModelId:
             saved?.phoneModelId && isPhoneModelId(saved.phoneModelId) ?

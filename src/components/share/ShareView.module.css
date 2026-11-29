@@ -8,6 +8,14 @@
   color: var(--color-ink);
 }
 
+.root[data-compact] {
+  background: #fff;
+}
+
+:global(html[data-theme="dark"]) .root[data-compact] {
+  background: #0c1014;
+}
+
 .header {
   flex: 0 0 auto;
   display: flex;
@@ -17,8 +25,9 @@
   min-height: 52px;
   padding: 8px 20px;
   border-bottom: var(--hairline);
-  background: color-mix(in srgb, var(--color-paper-accent) 50%, transparent);
-  backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--color-paper-accent) 55%, transparent);
+  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
 }
 
 .brand {
@@ -71,6 +80,40 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
+}
+
+.stageMobile {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ig-bg, #fff);
+}
+
+.sheetLede {
+  margin: 0 12px 12px;
+  font: var(--type-secondary);
+  color: var(--color-ink-soft);
+}
+
+.sheetLink {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--color-ink);
+  font: var(--admin-row-type);
+  letter-spacing: var(--admin-row-tracking);
+  text-decoration: none;
+  text-align: start;
+}
+
+.sheetLink:hover {
+  background: var(--color-surface-hover);
 }
 
 .missing {

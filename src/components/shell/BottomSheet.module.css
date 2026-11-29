@@ -1,0 +1,296 @@
+.root {
+  --sheet-drag: 0;
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-modal, 300) + 40);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  /* Black scrim like iOS / IG sheets - not theme ink (reads as muddy gray). */
+  background: rgba(0, 0, 0, calc(0.45 * (1 - var(--sheet-drag))));
+  backdrop-filter: blur(calc(8px * (1 - var(--sheet-drag))));
+  -webkit-backdrop-filter: blur(calc(8px * (1 - var(--sheet-drag))));
+  animation: backdropIn 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.motion {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  pointer-events: none;
+  will-change: transform;
+  /* Springy overshoot on enter */
+  animation: sheetIn 560ms cubic-bezier(0.2, 1.35, 0.32, 1) both;
+}
+
+.sheet {
+  position: relative;
+  z-index: 1;
+  pointer-events: auto;
+  width: 100%;
+  max-height: min(78dvh, 36rem);
+  margin: 0;
+  padding:
+    0
+    max(12px, env(safe-area-inset-right, 0px))
+    max(16px, env(safe-area-inset-bottom, 0px))
+    max(12px, env(safe-area-inset-left, 0px));
+  border: var(--hairline);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--color-paper-accent);
+  box-shadow:
+    0 -16px 48px rgba(0, 0, 0, 0.3),
+    var(--shadow-raised);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  will-change: height;
+}
+
+.sheet[data-ready] {
+  transition: height 480ms cubic-bezier(0.25, 1.06, 0.35, 1);
+}
+
+.sheet[data-size="tall"] {
+  max-height: min(92dvh, 52rem);
+}
+
+.sheet[data-size="fullscreen"] {
+  max-height: 100dvh;
+  border-radius: 16px 16px 0 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  transition: none;
+}
+
+.root[data-dragging] .sheet {
+  touch-action: none;
+  transition: none;
+}
+
+.root[data-dragging] .motion {
+  transition: none;
+}
+
+/* Extends below the fold so upward drag / spring never gaps the page */
+.tail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: min(55vh, 32rem);
+  margin-top: -2px;
+  background: var(--color-paper-accent);
+  pointer-events: none;
+}
+
+.chrome {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  margin: 0 -12px;
+  padding: 0 12px;
+  background: color-mix(in srgb, var(--color-paper-accent) 62%, transparent);
+  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
+  touch-action: none;
+}
+
+.handleHit {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: center;
+  padding: 14px 0 10px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.handleHit:active {
+  cursor: grabbing;
+}
+
+.handle {
+  width: 40px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-ink) 24%, transparent);
+}
+
+.header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  margin: 0 4px 4px;
+  padding: 0 8px 8px;
+}
+
+.header:has(> .headerBar) {
+  display: contents;
+}
+
+.headerBar {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 4px 4px;
+  padding: 0 8px 8px;
+}
+
+.headerBarStart {
+  justify-self: start;
+  min-width: 0;
+}
+
+.headerBarEnd {
+  justify-self: end;
+  min-width: 0;
+}
+
+.headerTitle {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  font: var(--type-primary);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-ink);
+}
+
+.headerTitleCenter {
+  margin: 0;
+  justify-self: center;
+  text-align: center;
+  font: var(--type-primary);
+  letter-spacing: var(--tracking-tight);
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 6px 20px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  touch-action: pan-y;
+}
+
+.body::-webkit-scrollbar {
+  display: none;
+}
+
+.root[data-dragging] .body {
+  touch-action: none;
+  overflow: hidden;
+}
+
+.root[data-closing] {
+  pointer-events: none;
+}
+
+.root[data-closing] .backdrop {
+  animation: backdropOut 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Default exit when dismissed via backdrop / Escape (no active drag offset) */
+.root[data-closing]:not([data-drag-out]) .motion {
+  animation: sheetOut 440ms cubic-bezier(0.32, 0.05, 0.2, 1) both;
+  transition: none;
+}
+
+/* Drag-dismiss keeps the inline transform animation already in progress */
+.root[data-closing][data-drag-out] .motion {
+  animation: none;
+}
+
+@keyframes backdropIn {
+  from {
+    opacity: 0;
+    background: rgba(0, 0, 0, 0);
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+  }
+  to {
+    opacity: 1;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
+@keyframes backdropOut {
+  from {
+    opacity: 1;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  to {
+    opacity: 0;
+    background: rgba(0, 0, 0, 0);
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+  }
+}
+
+@keyframes sheetIn {
+  from {
+    transform: translate3d(0, 110%, 0);
+  }
+  72% {
+    transform: translate3d(0, -1.6%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheetOut {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 110%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .motion,
+  .sheet[data-ready],
+  .root[data-closing] .backdrop,
+  .root[data-closing]:not([data-drag-out]) .motion {
+    animation: none;
+    transition: none;
+  }
+}

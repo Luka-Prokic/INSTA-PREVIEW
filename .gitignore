@@ -11,7 +11,7 @@ out
 .env
 .env*.local
 
-# local share storage (dev only — prod uses Vercel Blob)
+# local share storage (dev only; prod uses Vercel Blob)
 .data
 
 # vercel

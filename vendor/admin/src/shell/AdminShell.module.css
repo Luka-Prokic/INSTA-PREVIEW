@@ -258,7 +258,7 @@
   inset-block-end: 0;
   inset-inline: 0;
   block-size: 112px;
-  /* Paper dissolve overlay. Do not use mask-image on the scrollport — it breaks sticky headers. */
+  /* Paper dissolve overlay. Do not use mask-image on the scrollport - it breaks sticky headers. */
   background: linear-gradient(to bottom, transparent, var(--color-paper) 82%);
 }
 

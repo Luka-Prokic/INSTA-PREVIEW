@@ -1,6 +1,6 @@
 :root {
   /*
-   * Color palette — no pure black (#000) or pure white (#fff) as defaults.
+   * Color palette - no pure black (#000) or pure white (#fff) as defaults.
    * Use --color-paper-accent only for deliberate highlights (pins, scrims).
    */
   --color-paper-rgb: 240, 238, 234;
@@ -88,7 +88,7 @@
   --detail-panel-top: calc(var(--header-height) + var(--space-6));
   --detail-panel-height: calc(100dvh - var(--detail-panel-top) - var(--space-6));
 
-  /* Archive grid fallbacks — overridden inline when a density preset is active */
+  /* Archive grid fallbacks - overridden inline when a density preset is active */
   --grid-cols-phone: 3;
   --grid-cols-tablet: 5;
   --grid-cols-desktop: 9;
@@ -98,7 +98,7 @@
   --radius-none: 0;
   --radius-sm: 2px;
 
-  /* Shadows — intentionally restrained */
+  /* Shadows - intentionally restrained */
   --shadow-subtle: 0 1px 2px rgba(var(--color-ink-rgb), 0.06);
   --shadow-raised: 0 4px 24px rgba(var(--color-ink-rgb), 0.08);
 
@@ -122,7 +122,7 @@
   --t-micro: 200ms;
   --t-focus: 550ms;
 
-  /* Touch — minimum tap target helpers (see TextButton hit slop) */
+  /* Touch - minimum tap target helpers (see TextButton hit slop) */
   --touch-target-min: 44px;
   --touch-hit-expand: 8px;
 
@@ -144,7 +144,7 @@
 
 
 /*
- * Premium dark — neutral charcoal, soft porcelain type, restrained contrast.
+ * Premium dark - neutral charcoal, soft porcelain type, restrained contrast.
  * Editorial / concept-store feel; no brown or gold cast.
  */
 html[data-theme="dark"] {

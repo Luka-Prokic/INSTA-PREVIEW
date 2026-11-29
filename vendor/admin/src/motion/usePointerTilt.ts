@@ -1,4 +1,4 @@
-// @ts-nocheck — compiled under CAKA-CMS; pulled into this app via tilt/swipe imports.
+// @ts-nocheck - compiled under CAKA-CMS; pulled into this app via tilt/swipe imports.
 "use client";
 
 import { useEffect, type RefObject } from "react";

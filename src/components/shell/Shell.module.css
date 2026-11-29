@@ -43,8 +43,9 @@
   min-height: 52px;
   padding: 8px 20px;
   border-bottom: var(--hairline);
-  background: color-mix(in srgb, var(--color-paper-accent) 50%, transparent);
-  backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--color-paper-accent) 55%, transparent);
+  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
 }
 
 .headerLead {
@@ -111,6 +112,12 @@
   min-height: 0;
 }
 
+.stageMobile {
+  height: 100%;
+  min-height: 0;
+  background: var(--ig-bg, #fff);
+}
+
 .empty {
   display: flex;
   align-items: center;
@@ -142,8 +149,8 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
-  perspective: 800px;
-  overflow: visible;
+  width: 100%;
+  min-width: 0;
 }
 
 .card {
@@ -151,14 +158,12 @@
   list-style: none;
   margin: 0;
   padding: 0;
+  width: 100%;
   border: var(--hairline);
   border-radius: var(--admin-card-radius);
   background: color-mix(in srgb, var(--color-paper-accent) 40%, transparent);
   backdrop-filter: blur(22px);
-  overflow: visible;
-  /* Match SettingsBoard: tilt promotes preserve-3d which drops the frost. */
-  transform-style: flat !important;
-  will-change: auto !important;
+  overflow: hidden;
 }
 
 .listDivider {
@@ -186,7 +191,8 @@
 
 .card > li > .row {
   flex: 1 1 auto;
-  inline-size: 100%;
+  width: 100%;
+  min-width: 0;
 }
 
 .card > li:first-child .row {
@@ -238,21 +244,44 @@
   cursor: not-allowed;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .row:hover:not(:disabled),
-  .row[data-hot]:not(:disabled) {
+@media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+  .row:hover:not(:disabled) {
     z-index: 1;
     background: color-mix(in srgb, var(--color-ink) 5%, transparent);
   }
 
-  .row:disabled:hover,
-  .row:disabled[data-hot] {
+  .row:disabled:hover {
     background: none;
+  }
+
+  .iconBtn:hover:not(:disabled) {
+    background: var(--color-surface-hover);
+  }
+
+  .modalClose:hover {
+    background: color-mix(in srgb, var(--color-ink) 10%, var(--color-field));
+    color: var(--color-ink);
+  }
+
+  .row:active:not(:disabled) {
+    background: color-mix(in srgb, var(--color-ink) 8%, transparent);
   }
 }
 
-.row:active:not(:disabled) {
-  background: color-mix(in srgb, var(--color-ink) 8%, transparent);
+@media (max-width: 768px) {
+  .row:hover:not([data-armed]),
+  .iconBtn:hover,
+  .modalClose:hover {
+    background: transparent !important;
+  }
+
+  .rowBlue:hover {
+    color: var(--admin-blue) !important;
+  }
+
+  .rowDanger:hover:not([data-armed]) {
+    color: var(--admin-red) !important;
+  }
 }
 
 .row:focus-visible {
@@ -303,8 +332,7 @@
   cursor: default;
 }
 
-.rowStatic:hover,
-.rowStatic[data-hot] {
+.rowStatic:hover {
   background: transparent !important;
 }
 
@@ -324,10 +352,6 @@
   color: var(--color-ink);
   cursor: pointer;
   transition: background var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
-}
-
-.iconBtn:hover {
-  background: var(--color-surface-hover);
 }
 
 .iconBtn:disabled {
@@ -401,15 +425,16 @@
   cursor: pointer;
 }
 
-/* Full-screen dialogs - solid ConfirmDialog surface, not frosted sidebar cards. */
+/* Full-screen dialogs - solid ConfirmDialog surface, not frosted sidebar cards.
+   Above mobile menu sheet (z-modal + 2), popups (+20), and bottom sheets (+40). */
 .modalBackdrop {
   position: fixed;
   inset: 0;
-  z-index: var(--z-modal);
+  z-index: calc(var(--z-modal, 300) + 50);
   display: grid;
   place-items: center;
   padding: 24px;
-  background: rgba(var(--color-ink-rgb), 0.4);
+  background: rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -417,7 +442,11 @@
 .modalCard {
   width: min(100%, 36rem);
   max-height: min(90dvh, 48rem);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -433,12 +462,19 @@
     max-height 480ms cubic-bezier(0.25, 1.06, 0.35, 1);
 }
 
+.modalCard::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 .modalCardWide {
   width: min(100%, 40rem);
 }
 
 .modalHeader {
-  position: relative;
+  position: sticky;
+  top: 0;
   z-index: 3;
   flex: 0 0 auto;
   display: flex;
@@ -448,9 +484,9 @@
   min-height: 64px;
   margin: 0;
   padding: 16px 24px 16px 32px;
-  background: color-mix(in srgb, var(--color-paper-accent) 88%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: color-mix(in srgb, var(--color-paper-accent) 58%, transparent);
+  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
 }
 
 .modalHeader h2 {
@@ -471,11 +507,8 @@
 }
 
 .modalPad {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
-  overflow: hidden;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -483,16 +516,8 @@
 }
 
 .modalPad[data-scroll] {
-  overflow-x: hidden;
-  overflow-y: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.modalPad[data-scroll]::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+  /* Card scrolls as a unit so sticky frosted modalHeader can blur content under it. */
+  overflow: visible;
 }
 
 .modalClose {
@@ -515,11 +540,6 @@
 .modalClose :global(.adminIcon) {
   width: 20px;
   height: 20px;
-}
-
-.modalClose:hover {
-  background: color-mix(in srgb, var(--color-ink) 10%, var(--color-field));
-  color: var(--color-ink);
 }
 
 .modalLede {
@@ -681,6 +701,42 @@
   }
 
   .sidebar {
-    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: calc(var(--z-modal, 60) + 2);
+    display: flex;
+    width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-right: 0;
+    /* Match desktop frosted sidebar (35% accent over paper) as an opaque surface */
+    background: color-mix(in srgb, var(--color-paper-accent) 35%, var(--color-paper));
+    transform: translateY(100%);
+    transition: transform 420ms cubic-bezier(0.25, 1.06, 0.35, 1);
+    pointer-events: none;
+    padding:
+      env(safe-area-inset-top, 0px)
+      env(safe-area-inset-right, 0px)
+      env(safe-area-inset-bottom, 0px)
+      env(safe-area-inset-left, 0px);
+  }
+
+  .root:not([data-rail]) .sidebar {
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  .previewArea {
+    background: var(--ig-bg, #fff);
+  }
+
+  .empty {
+    padding: 24px 16px;
+  }
+}
+
+@media (max-width: 768px) and (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: none;
   }
 }

@@ -1,6 +1,7 @@
 .anchor {
   position: fixed;
-  z-index: 90;
+  /* Above mobile sidebar sheet (z-modal + 2). */
+  z-index: calc(var(--z-modal, 300) + 20);
   width: 0;
   height: 0;
   overflow: visible;
@@ -114,7 +115,6 @@
   cursor: pointer;
 }
 
-.item:hover,
 .item:focus-visible {
   background: var(--color-surface-hover);
   outline: none;
@@ -152,4 +152,10 @@
   font: var(--admin-section-type);
   letter-spacing: -0.008em;
   color: color-mix(in srgb, var(--color-ink) 45%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+  .item:hover {
+    background: var(--color-surface-hover);
+  }
 }

@@ -140,13 +140,15 @@
   cursor: pointer;
 }
 
-.linkBtn:hover {
-  color: var(--color-ink);
-}
-
 .linkBtn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+  .linkBtn:hover:not(:disabled) {
+    color: var(--color-ink);
+  }
 }
 
 .selected {

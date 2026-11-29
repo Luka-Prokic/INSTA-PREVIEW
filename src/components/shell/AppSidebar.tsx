@@ -3,14 +3,14 @@
 import { IonIcon } from "@/lib/caka-admin";
 import { useEffect, useState } from "react";
 import { useWorkspace } from "@/features/planner/store";
+import { useIsCompact } from "@/hooks/useIsCompact";
 import { ManualImportModal } from "./ManualImportModal";
 import { useMediaIntake } from "./MediaIntake";
 import { AddPostIcon, MenuEqualsIcon } from "./PlanIcons";
-import { FlipToggle } from "./FlipToggle";
-import { GridMark } from "./GridMark";
 import { PhoneControls } from "./PhoneControls";
 import { PlannedList } from "./PlannedList";
 import { SettingsCards } from "./SettingsCards";
+import { ShareButton } from "./ShareButton";
 import { SidebarSection } from "./SidebarSection";
 import { ThemeToggle } from "./ThemeToggle";
 import styles from "./Shell.module.css";
@@ -27,9 +27,8 @@ export function AppSidebar() {
     clearPreview,
     profileEditOpen,
     setProfileEditOpen,
-    editMode,
-    setEditMode,
   } = useWorkspace();
+  const compact = useIsCompact();
   const { openAddPicker } = useMediaIntake();
   const [clearArmed, setClearArmed] = useState(false);
   const contentCount = (snapshot?.fields.media.value?.length ?? 0) + planned.length;
@@ -82,19 +81,21 @@ export function AppSidebar() {
         </div>
 
         <div className={sideStyles.inner} aria-hidden={!sidebarOpen || undefined} inert={!sidebarOpen || undefined}>
-          <div className={sideStyles.brand}>
-            <div className={sideStyles.brandLockup}>
-              <GridMark className={sideStyles.brandMark} />
-              <p className={sideStyles.brandTitle}>GRID</p>
-            </div>
-            <button type="button" className={styles.iconBtn} aria-label="Collapse sidebar" onClick={() => setSidebarOpen(false)}>
-              <IonIcon name="chevron-back-outline" />
-            </button>
-          </div>
-
           <div className={sideStyles.scroll}>
+            <div className={sideStyles.brand}>
+              <p className={sideStyles.brandTitle}>GRID</p>
+              <button
+                type="button"
+                className={styles.iconBtn}
+                aria-label={compact ? "Close menu" : "Collapse sidebar"}
+                onClick={() => setSidebarOpen(false)}
+              >
+                <IonIcon name={compact ? "chevron-down-outline" : "chevron-back-outline"} />
+              </button>
+            </div>
+
             <SettingsCards>
-              <SidebarSection title="Profile">
+              <SidebarSection title="Profile" collapsible={!compact}>
                 <ul className={styles.card}>
                   <li>
                     <button type="button" className={`${styles.row} ${styles.rowBlue}`} onClick={() => setConnectOpen(true)}>
@@ -135,7 +136,9 @@ export function AppSidebar() {
                 </ul>
               </SidebarSection>
 
-              <SidebarSection title="Plan">
+              <ThemeToggle />
+
+              <SidebarSection title="Plan" collapsible={!compact}>
                 <ul className={styles.card}>
                   <li>
                     <button type="button" className={styles.row} disabled={!snapshot} onClick={openAddPicker}>
@@ -145,40 +148,23 @@ export function AppSidebar() {
                       </span>
                     </button>
                   </li>
-                  <li>
-                    <div
-                      className={`${styles.row} ${styles.rowStatic}`}
-                      onClick={(event) => {
-                        if ((event.target as HTMLElement).closest("button")) return;
-                        setEditMode(!editMode);
-                      }}
-                    >
-                      <span className={styles.rowLabel}>Preview marks</span>
-                      <FlipToggle
-                        ariaLabel="Preview marks"
-                        value={editMode ? "marks" : "clean"}
-                        onChange={(next) => setEditMode(next === "marks")}
-                        options={[
-                          { value: "marks", label: "Marks" },
-                          { value: "clean", label: "Clean" },
-                        ]}
-                      />
-                    </div>
+                  <li className={sideStyles.mobileOnly}>
+                    <ShareButton variant="row" />
                   </li>
                 </ul>
               </SidebarSection>
 
               <SidebarSection
                 title="Content"
-                collapsible={!contentEmpty}
+                collapsible={!compact && !contentEmpty}
                 summary={String(contentCount)}
               >
                 {contentEmpty ? undefined : <PlannedList />}
               </SidebarSection>
 
-              <PhoneControls />
-
-              <ThemeToggle />
+              <div className={sideStyles.desktopOnly}>
+                <PhoneControls />
+              </div>
             </SettingsCards>
           </div>
         </div>

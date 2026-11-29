@@ -8,10 +8,10 @@
 .inner {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 0;
   height: 100%;
   min-height: 0;
-  padding: 16px 0 8px;
+  padding: 0;
   opacity: 1;
   transform: translateX(0);
   transition:
@@ -20,25 +20,18 @@
 }
 
 .brand {
+  position: sticky;
+  top: 0;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 12px 0 16px;
-}
-
-.brandLockup {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.brandMark {
-  flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
-  color: var(--color-ink);
+  margin: 0 -18px 12px;
+  padding: 16px 30px 12px 34px;
+  background: color-mix(in srgb, var(--color-paper-accent) 55%, transparent);
+  backdrop-filter: blur(22px) saturate(1.2);
+  -webkit-backdrop-filter: blur(22px) saturate(1.2);
 }
 
 .brandTitle {
@@ -59,7 +52,7 @@
   flex-direction: column;
   gap: 24px;
   /* Extra inset so pointer-tilt / swipe glow isn't clipped by the scrollport. */
-  padding: 12px 18px 12px;
+  padding: 0 18px 12px;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -186,9 +179,24 @@
   height: 16px;
 }
 
-.block:not([data-static]) .sectionHeader:hover .sectionChevron {
-  color: var(--color-ink);
-  background: var(--color-surface-hover);
+@media (hover: hover) and (pointer: fine) and (min-width: 769px) {
+  .block:not([data-static]) .sectionHeader:hover .sectionChevron {
+    color: var(--color-ink);
+    background: var(--color-surface-hover);
+  }
+
+  .railIcon:hover:not(:disabled) {
+    opacity: 0.72;
+  }
+}
+
+@media (max-width: 768px) {
+  .block:not([data-static]) .sectionHeader:hover .sectionChevron,
+  .railIcon:hover {
+    color: inherit;
+    background: transparent;
+    opacity: 1;
+  }
 }
 
 .sectionCollapse {
@@ -283,10 +291,6 @@
   cursor: pointer;
 }
 
-.railIcon:hover {
-  opacity: 0.72;
-}
-
 .railIcon:disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -375,4 +379,40 @@
   opacity: 1;
   pointer-events: auto;
   transform: translateX(0);
+}
+
+.mobileOnly {
+  display: none;
+}
+
+.desktopOnly {
+  display: contents;
+}
+
+@media (max-width: 768px) {
+  .mobileOnly {
+    display: revert;
+  }
+
+  .desktopOnly {
+    display: none;
+  }
+
+  .rail {
+    display: none !important;
+  }
+
+  .layers,
+  .layers[data-rail="true"] {
+    height: 100%;
+  }
+
+  .inner,
+  .layers[data-rail="true"] .inner {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+    overflow: visible;
+    height: 100%;
+  }
 }

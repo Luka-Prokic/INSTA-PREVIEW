@@ -7,7 +7,9 @@ import { buildSharePayload } from "@/features/share/buildSharePayload";
 import { downloadDeviceImage } from "@/features/share/captureDeviceImage";
 import { useWorkspace } from "@/features/planner/store";
 import { PHONE_MODELS, type PhoneModelId } from "@/features/preview/devices";
+import { useIsCompact } from "@/hooks/useIsCompact";
 import { usePresence } from "@/hooks/usePresence";
+import { BottomSheet } from "./BottomSheet";
 import {
   getActiveDeviceLabel,
   type PreviewDeviceId,
@@ -52,6 +54,8 @@ export function ShareButton({ variant = "row" }: { variant?: "row" | "icon" }) {
   const [panel, setPanel] = useState<Panel>("root");
   const [busy, setBusy] = useState<"link" | "image" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [menuPos, setMenuPos] = useState<{ top: number; right: number } | null>(null);
   const [menuHeight, setMenuHeight] = useState<number | null>(null);
   const [heightReady, setHeightReady] = useState(false);
@@ -60,11 +64,15 @@ export function ShareButton({ variant = "row" }: { variant?: "row" | "icon" }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
-  const presence = usePresence(open, 420);
+  const compact = useIsCompact();
+  const presence = usePresence(open && !compact, 420);
 
   const disabled = !snapshot || busy !== null;
-  const activeId = activeDeviceId(viewMode, phoneModelId);
-  const activeLabel = getActiveDeviceLabel(viewMode, phoneModelId);
+  /* Mobile preview is fullscreen: Current downloads as No device. */
+  const activeId = compact ? "bare" : activeDeviceId(viewMode, phoneModelId);
+  const activeLabel = compact
+    ? { name: "No device", subtitle: "Full feed" }
+    : getActiveDeviceLabel(viewMode, phoneModelId);
 
   const placeMenu = () => {
     const btn = triggerRef.current;
@@ -77,6 +85,7 @@ export function ShareButton({ variant = "row" }: { variant?: "row" | "icon" }) {
   };
 
   const measureHeight = useCallback(() => {
+    if (compact) return;
     const inner = innerRef.current;
     const menu = menuRef.current;
     if (!inner) return;
@@ -90,10 +99,10 @@ export function ShareButton({ variant = "row" }: { variant?: "row" | "icon" }) {
     const total = next + borderY;
     setNeedsScroll(total > max);
     setMenuHeight(Math.min(total, max));
-  }, []);
+  }, [compact]);
 
   useLayoutEffect(() => {
-    if (!presence.mounted) {
+    if (compact || !presence.mounted) {
       setMenuPos(null);
       setMenuHeight(null);
       setHeightReady(false);
@@ -108,23 +117,24 @@ export function ShareButton({ variant = "row" }: { variant?: "row" | "icon" }) {
       window.cancelAnimationFrame(id);
       window.removeEventListener("resize", placeMenu);
     };
-  }, [presence.mounted, measureHeight]);
+  }, [compact, presence.mounted, measureHeight]);
 
   useLayoutEffect(() => {
-    if (!presence.mounted) return;
+    if (compact || !presence.mounted) return;
     measureHeight();
-  }, [panel, busy, error, presence.mounted, measureHeight]);
+  }, [compact, panel, busy, error, shareUrl, copied, presence.mounted, measureHeight]);
 
   useEffect(() => {
+    if (compact) return;
     const inner = innerRef.current;
     if (!inner || !presence.mounted || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => measureHeight());
     ro.observe(inner);
     return () => ro.disconnect();
-  }, [presence.mounted, panel, measureHeight]);
+  }, [compact, presence.mounted, panel, measureHeight]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || compact) return;
     const onPointer = (event: MouseEvent) => {
       const target = event.target as Node;
       if (triggerRef.current?.contains(target)) return;
@@ -143,14 +153,25 @@ export function ShareButton({ variant = "row" }: { variant?: "row" | "icon" }) {
       window.removeEventListener("mousedown", onPointer);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open]);
+  }, [open, compact]);
 
   useEffect(() => {
     if (!open) {
       setPanel("root");
       setError(null);
+      setShareUrl(null);
+      setCopied(false);
     }
   }, [open]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => {
+      setCopied(false);
+      setOpen(false);
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
 
   const ensureSelected = (id: PreviewDeviceId) => {
     if (id === "desktop" || id === "macbook" || id === "bare") {
@@ -162,9 +183,10 @@ export function ShareButton({ variant = "row" }: { variant?: "row" | "icon" }) {
   };
 
   const onCopyLink = async () => {
-    if (!snapshot || busy) return;
+    if (!snapshot || busy || copied) return;
     setBusy("link");
     setError(null);
+    setShareUrl(null);
     try {
       const payload = await buildSharePayload({
         snapshot,
@@ -187,12 +209,11 @@ export function ShareButton({ variant = "row" }: { variant?: "row" | "icon" }) {
       const absolute = new URL(data.url, window.location.origin).toString();
       try {
         await navigator.clipboard.writeText(absolute);
+        setCopied(true);
       } catch {
-        setError(absolute);
-        setBusy(null);
-        return;
+        // Clipboard blocked - show the URL for manual copy (not as an error).
+        setShareUrl(absolute);
       }
-      setOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Share failed.");
     } finally {
@@ -252,8 +273,128 @@ export function ShareButton({ variant = "row" }: { variant?: "row" | "icon" }) {
         </span>
       </button>;
 
+  const menuBody = (
+    <>
+      {error ?
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      : null}
+      {shareUrl ?
+        <p className={styles.shareUrl} title="Select and copy">
+          {shareUrl}
+        </p>
+      : null}
+      {panel === "root" ?
+        <>
+          <button
+            type="button"
+            className={styles.item}
+            role="menuitem"
+            disabled={busy !== null || copied}
+            onClick={() => void onCopyLink()}
+          >
+            <span className={styles.copyLabel} data-copied={copied || undefined}>
+              <span className={styles.copyFace} data-face="idle">
+                <IonIcon name="link-outline" />
+                {busy === "link" ? "Copying link…" : "Copy share link"}
+              </span>
+              <span className={styles.copyFace} data-face="done" aria-live="polite">
+                <IonIcon name="checkmark-outline" />
+                Copied!
+              </span>
+            </span>
+          </button>
+          <div className={styles.sep} role="separator" />
+          <p className={styles.sectionTitle}>Download image</p>
+          <button
+            type="button"
+            className={styles.item}
+            role="menuitem"
+            disabled={busy !== null}
+            onClick={() => void onDownload(activeId)}
+          >
+            <span className={styles.itemLabel}>
+              <IonIcon name="image-outline" />
+              {busy === "image" ? "Saving…" : "Current"}
+            </span>
+            <span className={styles.itemMeta}>{activeLabel.name}</span>
+          </button>
+          <button
+            type="button"
+            className={styles.item}
+            role="menuitem"
+            disabled={busy !== null}
+            onClick={() => setPanel("devices")}
+          >
+            <span className={styles.itemLabel}>
+              <IonIcon name="scan-outline" />
+              Select device
+            </span>
+            <IonIcon name="chevron-forward-outline" />
+          </button>
+        </>
+      : <>
+          <button type="button" className={styles.back} onClick={() => setPanel("root")}>
+            <IonIcon name="chevron-back-outline" />
+            {compact ? "Share" : "Download image"}
+          </button>
+          {PHONE_MODELS.map((model) => {
+            const selected = model.id === activeId;
+            return (
+              <button
+                key={model.id}
+                type="button"
+                className={styles.item}
+                role="menuitem"
+                disabled={busy !== null}
+                onClick={() => void onDownload(model.id)}
+              >
+                <span className={styles.itemLabel}>
+                  <span className={styles.deviceDot} data-active={selected || undefined} />
+                  {model.name}
+                </span>
+                <span className={styles.itemMeta}>{model.sizeLabel}</span>
+              </button>
+            );
+          })}
+          {EXTRA_DEVICES.map((device) => {
+            const selected = device.id === activeId;
+            return (
+              <button
+                key={device.id}
+                type="button"
+                className={styles.item}
+                role="menuitem"
+                disabled={busy !== null}
+                onClick={() => void onDownload(device.id)}
+              >
+                <span className={styles.itemLabel}>
+                  <span className={styles.deviceDot} data-active={selected || undefined} />
+                  {device.name}
+                </span>
+                <span className={styles.itemMeta}>{device.subtitle}</span>
+              </button>
+            );
+          })}
+        </>
+      }
+    </>
+  );
+
+  const sheet =
+    compact ?
+      <BottomSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        title={panel === "devices" ? "Download image" : "Share plan"}
+      >
+        {menuBody}
+      </BottomSheet>
+    : null;
+
   const menu =
-    presence.mounted && menuPos && typeof document !== "undefined" ?
+    !compact && presence.mounted && menuPos && typeof document !== "undefined" ?
       createPortal(
         <div
           className={styles.anchor}
@@ -272,99 +413,7 @@ export function ShareButton({ variant = "row" }: { variant?: "row" | "icon" }) {
             style={menuHeight ? { height: menuHeight } : undefined}
           >
             <div ref={innerRef} className={styles.inner}>
-              {error ?
-                <p className={styles.error} role="alert">
-                  {error}
-                </p>
-              : null}
-              {panel === "root" ?
-                <>
-                  <button
-                    type="button"
-                    className={styles.item}
-                    role="menuitem"
-                    disabled={busy !== null}
-                    onClick={() => void onCopyLink()}
-                  >
-                    <span className={styles.itemLabel}>
-                      <IonIcon name="link-outline" />
-                      {busy === "link" ? "Copying link…" : "Copy share link"}
-                    </span>
-                  </button>
-                  <div className={styles.sep} role="separator" />
-                  <p className={styles.sectionTitle}>Download image</p>
-                  <button
-                    type="button"
-                    className={styles.item}
-                    role="menuitem"
-                    disabled={busy !== null}
-                    onClick={() => void onDownload(activeId)}
-                  >
-                    <span className={styles.itemLabel}>
-                      <IonIcon name="image-outline" />
-                      {busy === "image" ? "Saving…" : "Current"}
-                    </span>
-                    <span className={styles.itemMeta}>{activeLabel.name}</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.item}
-                    role="menuitem"
-                    disabled={busy !== null}
-                    onClick={() => setPanel("devices")}
-                  >
-                    <span className={styles.itemLabel}>
-                      <IonIcon name="scan-outline" />
-                      Select device
-                    </span>
-                    <IonIcon name="chevron-forward-outline" />
-                  </button>
-                </>
-              : <>
-                  <button type="button" className={styles.back} onClick={() => setPanel("root")}>
-                    <IonIcon name="chevron-back-outline" />
-                    Download image
-                  </button>
-                  {PHONE_MODELS.map((model) => {
-                    const selected = model.id === activeId;
-                    return (
-                      <button
-                        key={model.id}
-                        type="button"
-                        className={styles.item}
-                        role="menuitem"
-                        disabled={busy !== null}
-                        onClick={() => void onDownload(model.id)}
-                      >
-                        <span className={styles.itemLabel}>
-                          <span className={styles.deviceDot} data-active={selected || undefined} />
-                          {model.name}
-                        </span>
-                        <span className={styles.itemMeta}>{model.sizeLabel}</span>
-                      </button>
-                    );
-                  })}
-                  {EXTRA_DEVICES.map((device) => {
-                    const selected = device.id === activeId;
-                    return (
-                      <button
-                        key={device.id}
-                        type="button"
-                        className={styles.item}
-                        role="menuitem"
-                        disabled={busy !== null}
-                        onClick={() => void onDownload(device.id)}
-                      >
-                        <span className={styles.itemLabel}>
-                          <span className={styles.deviceDot} data-active={selected || undefined} />
-                          {device.name}
-                        </span>
-                        <span className={styles.itemMeta}>{device.subtitle}</span>
-                      </button>
-                    );
-                  })}
-                </>
-              }
+              {menuBody}
             </div>
           </div>
         </div>,
@@ -373,8 +422,9 @@ export function ShareButton({ variant = "row" }: { variant?: "row" | "icon" }) {
     : null;
 
   return (
-    <div className={styles.wrap}>
+    <div className={styles.wrap} data-block={variant === "row" || undefined}>
       {trigger}
+      {sheet}
       {menu}
     </div>
   );

@@ -16,7 +16,7 @@ export function useViewportPopAnchor() {
   };
 }
 
-/** Clamp a fixed/absolute box into the viewport. Pure — call from place handlers, not effects. */
+/** Clamp a fixed/absolute box into the viewport. Pure - call from place handlers, not effects. */
 export function clampToViewport(
   left: number,
   top: number,

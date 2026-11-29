@@ -14,13 +14,11 @@ import {
 } from "../devices";
 import { Highlights } from "../Highlights";
 import {
-  BackIcon,
   ChevronDownIcon,
   CreateIcon,
-  HeartIcon,
   HomeIcon,
-  MoreIcon,
-  NotificationsIcon,
+  MenuEqualsIcon,
+  ReelsIcon,
   SearchIcon,
   VerifiedBadge,
 } from "../icons";
@@ -42,6 +40,8 @@ function ProfileChrome({
   statusBarH,
   face,
   homeIndicator,
+  showStatusBar,
+  onOpenMenu,
   gridOrder = null,
 }: {
   snapshot: ProfileSnapshot;
@@ -52,6 +52,8 @@ function ProfileChrome({
   statusBarH: number;
   face: "island" | "notch" | "home";
   homeIndicator: boolean;
+  showStatusBar: boolean;
+  onOpenMenu?: () => void;
   gridOrder?: string[] | null;
 }) {
   const f = snapshot.fields;
@@ -64,18 +66,30 @@ function ProfileChrome({
 
   return (
     <>
-      <StatusBar height={statusBarH} face={face} />
+      {showStatusBar ? <StatusBar height={statusBarH} face={face} /> : null}
 
       <div className={styles.topBar}>
-        <BackIcon size={24} />
         <span className={styles.username}>
-          {snapshot.username}
+          <span className={styles.usernameText}>{snapshot.username}</span>
           {f.verified.value ? <VerifiedBadge size={14} /> : null}
           <ChevronDownIcon />
         </span>
         <div className={styles.topActions}>
-          <NotificationsIcon size={24} />
-          <MoreIcon size={24} />
+          <span className={styles.topAction} aria-hidden>
+            <CreateIcon size={24} />
+          </span>
+          {onOpenMenu ?
+            <button
+              type="button"
+              className={styles.menuBtn}
+              aria-label="Open menu"
+              onClick={onOpenMenu}
+            >
+              <MenuEqualsIcon size={24} />
+            </button>
+          : <span className={styles.topAction} aria-hidden>
+              <MenuEqualsIcon size={24} />
+            </span>}
         </div>
       </div>
 
@@ -140,7 +154,7 @@ function ProfileChrome({
         <HomeIcon />
         <SearchIcon />
         <CreateIcon />
-        <HeartIcon />
+        <ReelsIcon />
         <SharedImage image={f.avatar.value} alt="" className={styles.navAvatar} />
       </nav>
       {homeIndicator ?
@@ -176,6 +190,7 @@ export function MobileProfile({
   phoneScaleMode: _phoneScaleMode,
   variant = "stage",
   gridOrder = null,
+  onOpenMenu,
 }: {
   snapshot: ProfileSnapshot;
   planned: PlannedItem[];
@@ -184,18 +199,21 @@ export function MobileProfile({
   onTabChange: (tab: PreviewTab) => void;
   phoneModelId?: PhoneModelId;
   phoneScaleMode?: PhoneScaleMode;
-  /** `slide` - framed phone in carousel; `bare` - frameless; `stage` - standalone */
-  variant?: "stage" | "slide" | "bare";
+  /** `slide` - framed phone in carousel; `bare` - frameless; `app` - fullscreen mobile shell; `stage` - standalone */
+  variant?: "stage" | "slide" | "bare" | "app";
   gridOrder?: string[] | null;
+  onOpenMenu?: () => void;
 }) {
   void _phoneScaleMode;
   const model = useMemo(() => getPhoneModel(phoneModelId), [phoneModelId]);
   const outer = useMemo(() => phoneOuterSize(model), [model]);
   const stageRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
+  const isApp = variant === "app";
+  const isBare = variant === "bare" || isApp;
 
   useEffect(() => {
-    if (variant === "bare") return;
+    if (isBare) return;
     const stage = stageRef.current;
     if (!stage) return;
     const update = () => {
@@ -221,7 +239,7 @@ export function MobileProfile({
       ro.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [model, outer.width, outer.height, variant]);
+  }, [model, outer.width, outer.height, isBare, variant]);
 
   const profile = (
     <ProfileChrome
@@ -230,16 +248,18 @@ export function MobileProfile({
       editMode={editMode}
       tab={tab}
       onTabChange={onTabChange}
-      statusBarH={variant === "bare" ? 54 : model.statusBarH}
-      face={variant === "bare" ? "island" : model.face}
-      homeIndicator={variant === "bare" ? true : model.homeIndicator}
+      statusBarH={isApp ? 0 : isBare ? 54 : model.statusBarH}
+      face={isBare ? "island" : model.face}
+      homeIndicator={isApp ? false : isBare ? true : model.homeIndicator}
+      showStatusBar={!isApp}
+      onOpenMenu={onOpenMenu}
       gridOrder={gridOrder}
     />
   );
 
-  if (variant === "bare") {
+  if (isBare) {
     return (
-      <div className={styles.bareStage} data-scale="bare">
+      <div className={styles.bareStage} data-scale={isApp ? "app" : "bare"} data-app={isApp || undefined}>
         <div className={`ig ${styles.bareScreen}`}>{profile}</div>
       </div>
     );

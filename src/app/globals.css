@@ -1,5 +1,16 @@
 @import "@caka/admin/styles.css";
 
+/* Kill CAKA pointer-tilt / swipe glow for this app. */
+.adminRoot [data-tilt] {
+  transform: none !important;
+  transform-style: flat !important;
+  will-change: auto !important;
+}
+
+.adminRoot [data-tilt] > canvas[data-swipe] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;

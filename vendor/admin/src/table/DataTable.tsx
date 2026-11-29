@@ -201,7 +201,7 @@ export function DataTable<T>({
       </section>
       <div className={styles.pager}>
         <span>
-          {total === 0 ? "0" : `${(query.page - 1) * query.pageSize + 1}–${Math.min(total, query.page * query.pageSize)}`} of{" "}
+          {total === 0 ? "0" : `${(query.page - 1) * query.pageSize + 1}-${Math.min(total, query.page * query.pageSize)}`} of{" "}
           {total}
         </span>
         <span>

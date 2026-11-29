@@ -17,6 +17,10 @@ export const metadata: Metadata = {
   },
   description: "Preview how new posts and Reels will look on your Instagram profile before you publish.",
   applicationName: "INSTA PREVIEW",
+  icons: {
+    icon: [{ url: "/icon", type: "image/png" }],
+    apple: [{ url: "/apple-icon", type: "image/png" }],
+  },
 };
 
 const themeBootstrap =
