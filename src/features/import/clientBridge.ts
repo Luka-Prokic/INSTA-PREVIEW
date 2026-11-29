@@ -54,7 +54,8 @@ export async function fetchProfileViaExtension(
       };
       if (data?.source !== SOURCE_EXT || data.type !== "PROFILE_RESULT") return;
       if (data.requestId !== requestId) return;
-      finish(data.result?.ok ? data.result : null);
+      // Keep failed payloads (message) so callers can fall through with context.
+      finish(data.result ?? null);
     };
 
     const timer = window.setTimeout(() => finish(null), timeoutMs);
@@ -81,7 +82,17 @@ export function watchExtensionReady(): () => void {
 
 export async function fetchPublicViaClient(username: string): Promise<AdapterResult | null> {
   const payload = await fetchProfileViaExtension(username);
-  if (!payload?.ok) return null;
+  if (!payload?.ok) {
+    if (payload?.message) {
+      return {
+        adapter: "public",
+        ok: false,
+        message: payload.message,
+        fields: {},
+      };
+    }
+    return null;
+  }
   if (!payload.html && !payload.user) return null;
 
   const res = await fetch("/api/instagram/parse", {

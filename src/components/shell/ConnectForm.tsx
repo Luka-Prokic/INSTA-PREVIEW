@@ -3,6 +3,7 @@
 import { IonIcon } from "@/lib/caka-admin";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { extensionBridgeAvailable } from "@/features/import/clientBridge";
 import { useWorkspace } from "@/features/planner/store";
 import { useForwardWheelScroll } from "@/hooks/useForwardWheelScroll";
 import { useIsCompact } from "@/hooks/useIsCompact";
@@ -36,6 +37,7 @@ export function ConnectForm({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [cardHeight, setCardHeight] = useState<number | null>(null);
   const [needsScroll, setNeedsScroll] = useState(false);
+  const [helperReady, setHelperReady] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const onWheel = useForwardWheelScroll(scrollRef);
@@ -43,6 +45,13 @@ export function ConnectForm({
   const dismissible = variant === "dialog" && Boolean(onClose);
   const canLoad = Boolean(usernameInput.trim()) && !busy;
   const useSheet = variant === "dialog" && compact;
+
+  useEffect(() => {
+    const sync = () => setHelperReady(extensionBridgeAvailable());
+    sync();
+    const id = window.setInterval(sync, 1500);
+    return () => window.clearInterval(id);
+  }, []);
 
   const submit = useCallback(() => {
     if (!canLoad) return;
@@ -105,7 +114,7 @@ export function ConnectForm({
       window.cancelAnimationFrame(outer);
       window.cancelAnimationFrame(inner);
     };
-  }, [advancedOpen, error, showToken, busy, canLoad, measure, useSheet]);
+  }, [advancedOpen, error, showToken, busy, canLoad, helperReady, measure, useSheet]);
 
   useEffect(() => {
     if (useSheet) return;
@@ -213,6 +222,12 @@ export function ConnectForm({
           {error}
         </p>
       : null}
+
+      <p className={styles.helperHint} data-ready={helperReady || undefined}>
+        {helperReady ?
+          "GRID helper connected - Connect uses your browser’s Instagram access."
+        : "On hosted deploys Instagram often returns name/avatar only. For a full grid, load the unpacked GRID helper from extensions/ig-connect, then retry."}
+      </p>
 
       <button
         type="button"

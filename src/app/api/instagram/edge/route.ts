@@ -57,6 +57,7 @@ export async function GET(request: NextRequest) {
   }
 
   // Crawler pages on cloud IPs often ship og/meta without timeline media - try JSON API.
+  // Always attempt enrichment (even after a media hit above we return early).
   try {
     const fromApi = await fetchWebProfileInfoPublic(username);
     if (fromApi?.ok) {
@@ -67,11 +68,29 @@ export async function GET(request: NextRequest) {
     // keep best meta-only result
   }
 
+  // Second API pass after a short delay - Instagram rate-limits burst fetches from cloud IPs.
+  if (best?.ok && mediaFieldCount(best) === 0) {
+    try {
+      await new Promise((r) => setTimeout(r, 400));
+      const retryApi = await fetchWebProfileInfoPublic(username);
+      if (retryApi?.ok) {
+        return NextResponse.json(mergePublicResults(best, retryApi));
+      }
+    } catch {
+      // keep best
+    }
+  }
+
   const result: AdapterResult = best ?? last ?? {
     adapter: "public",
     ok: false,
-    message: "Instagram blocked this host. Try again from a local dev server, or use Edit profile / Blank grid.",
+    message:
+      "Instagram blocked this host. Install the GRID helper extension (extensions/ig-connect), retry, or use Edit profile / Blank grid.",
     fields: {},
   };
+  if (result.ok && mediaFieldCount(result) === 0) {
+    result.message =
+      "Loaded profile details without posts. Instagram blocked the grid from this host - install the GRID helper extension, then retry.";
+  }
   return NextResponse.json(result);
 }

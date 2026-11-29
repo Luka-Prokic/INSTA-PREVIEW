@@ -1,5 +1,5 @@
-import { fieldsLookLikeProfile } from "./adapters/publicPage";
-import { fetchPublicViaClient } from "./clientBridge";
+import { fieldsLookLikeProfile, mediaFieldCount, mergePublicResults } from "./adapters/publicPage";
+import { extensionBridgeAvailable, fetchPublicViaClient } from "./clientBridge";
 import { applyManual, emptySnapshot, mergeAdapterResults } from "./mergeSnapshot";
 import { cacheSnapshotMedia } from "./cacheMedia";
 import type { AdapterResult, ManualOverrides, ProfileSnapshot } from "./types";
@@ -40,28 +40,49 @@ async function fetchPublicOnce(path: string, username: string): Promise<AdapterR
   return (await res.json()) as AdapterResult;
 }
 
-async function fetchPublic(username: string): Promise<AdapterResult> {
-  let last: AdapterResult | null = null;
+/** Prefer timeline media over og/meta-only shells (common on Vercel). */
+function preferRicher(a: AdapterResult | null, b: AdapterResult): AdapterResult {
+  if (!a?.ok) return b;
+  if (!b.ok) return a;
+  return mergePublicResults(a, b);
+}
 
-  // 1) Client IP via helper extension (only reliable way for a website - browsers block direct IG reads with CORS).
+function hasGridMedia(result: AdapterResult): boolean {
+  return mediaFieldCount(result) > 0;
+}
+
+async function fetchPublic(username: string): Promise<AdapterResult> {
+  let best: AdapterResult | null = null;
+  let lastFail: AdapterResult | null = null;
+
+  const consider = (result: AdapterResult | null | undefined) => {
+    if (!result) return;
+    if (!result.ok) {
+      lastFail = result;
+      return;
+    }
+    best = preferRicher(best, result);
+  };
+
+  // 1) Client IP via helper extension (most reliable on production).
   if (typeof window !== "undefined") {
     try {
-      const fromClient = await fetchPublicViaClient(username);
-      if (fromClient?.ok) return fromClient;
-      if (fromClient) last = fromClient;
+      consider(await fetchPublicViaClient(username));
     } catch {
       // fall through to server routes
     }
   }
 
-  // 2) Edge + crawler UA (sometimes works on Vercel; flaky).
+  // Stop early only when we already have posts for the grid.
+  if (best && hasGridMedia(best)) return best;
+
+  // 2) Edge + crawler UA (sometimes works on Vercel; often meta-only).
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const edge = await fetchPublicOnce("/api/instagram/edge", username);
-      if (edge.ok) return edge;
-      last = edge;
+      consider(await fetchPublicOnce("/api/instagram/edge", username));
+      if (best && hasGridMedia(best)) return best;
     } catch (error) {
-      last = {
+      lastFail = {
         adapter: "public",
         ok: false,
         message: error instanceof Error ? error.message : "Public adapter failed.",
@@ -72,11 +93,9 @@ async function fetchPublic(username: string): Promise<AdapterResult> {
 
   // 3) Node public route (works on residential / local; usually blocked on Vercel).
   try {
-    const node = await fetchPublicOnce("/api/instagram/public", username);
-    if (node.ok) return node;
-    last = node;
+    consider(await fetchPublicOnce("/api/instagram/public", username));
   } catch (error) {
-    last = {
+    lastFail = {
       adapter: "public",
       ok: false,
       message: error instanceof Error ? error.message : "Public adapter failed.",
@@ -84,8 +103,19 @@ async function fetchPublic(username: string): Promise<AdapterResult> {
     };
   }
 
+  if (best?.ok) {
+    if (!hasGridMedia(best) && !extensionBridgeAvailable()) {
+      return {
+        ...best,
+        message:
+          "Loaded profile details without posts. Instagram often blocks the grid from this host - install the GRID helper extension, then retry.",
+      };
+    }
+    return best;
+  }
+
   return (
-    last ?? {
+    lastFail ?? {
       adapter: "public",
       ok: false,
       message: "Public adapter failed.",
@@ -155,5 +185,23 @@ export async function importProfile(
   }
 
   if (options.manual) snapshot = applyManual(snapshot, options.manual);
+
+  const media = snapshot.fields.media;
+  const mediaCount =
+    media.status === "ok" && Array.isArray(media.value) ? media.value.length : 0;
+  if (mediaCount === 0) {
+    const hint = results.map((r) => r.message).find(Boolean);
+    snapshot.reports = [
+      ...snapshot.reports,
+      {
+        adapter: "public",
+        ok: true,
+        message:
+          hint ??
+          "Profile details loaded without posts. Retry, install the GRID helper extension, or add media manually.",
+      },
+    ];
+  }
+
   return snapshot;
 }

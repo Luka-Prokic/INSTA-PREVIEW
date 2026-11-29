@@ -343,6 +343,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     ) => {
       store.set({ status: "loading", error: null, usernameInput: username });
       const snapshot = await importProfile(username, { token: token || undefined, manual });
+      const media = snapshot.fields.media;
+      const mediaCount =
+        media.status === "ok" && Array.isArray(media.value) ? media.value.length : 0;
+      const partialWarning =
+        mediaCount === 0 ?
+          snapshot.reports.map((r) => r.message).find(Boolean) ??
+          "Profile details loaded without posts. Retry, install the GRID helper extension, or add media manually."
+        : null;
       store.set({
         username,
         token: token || null,
@@ -351,8 +359,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         planned,
         gridOrder: syncedGridOrder(gridOrder, snapshot, planned),
         status: "ready",
-        error: null,
-        connectOpen: false,
+        error: partialWarning,
+        // Keep Connect open on meta-only loads so the warning + retry stay visible.
+        connectOpen: Boolean(partialWarning),
       });
       await saveCredentials({ username, token });
       persist();

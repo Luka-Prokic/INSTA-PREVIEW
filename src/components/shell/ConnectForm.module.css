@@ -154,6 +154,17 @@
   padding-right: 64px;
 }
 
+.helperHint {
+  margin: 0;
+  font: var(--type-secondary);
+  color: var(--color-ink-soft);
+  line-height: 1.35;
+}
+
+.helperHint[data-ready] {
+  color: color-mix(in srgb, var(--admin-green, #2ecc71) 70%, var(--color-ink));
+}
+
 .toggle {
   position: absolute;
   right: 8px;
