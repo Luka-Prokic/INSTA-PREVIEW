@@ -52,16 +52,19 @@ function hasGridMedia(result: AdapterResult): boolean {
 }
 
 async function fetchPublic(username: string): Promise<AdapterResult> {
-  let best: AdapterResult | null = null;
-  let lastFail: AdapterResult | null = null;
+  // Object bag so assignments stay visible to the type checker (closure mutates confuse TS).
+  const state: { best: AdapterResult | null; lastFail: AdapterResult | null } = {
+    best: null,
+    lastFail: null,
+  };
 
   const consider = (result: AdapterResult | null | undefined) => {
     if (!result) return;
     if (!result.ok) {
-      lastFail = result;
+      state.lastFail = result;
       return;
     }
-    best = preferRicher(best, result);
+    state.best = preferRicher(state.best, result);
   };
 
   // 1) Client IP via helper extension (most reliable on production).
@@ -74,15 +77,15 @@ async function fetchPublic(username: string): Promise<AdapterResult> {
   }
 
   // Stop early only when we already have posts for the grid.
-  if (best && hasGridMedia(best)) return best;
+  if (state.best && hasGridMedia(state.best)) return state.best;
 
   // 2) Edge + crawler UA (sometimes works on Vercel; often meta-only).
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       consider(await fetchPublicOnce("/api/instagram/edge", username));
-      if (best && hasGridMedia(best)) return best;
+      if (state.best && hasGridMedia(state.best)) return state.best;
     } catch (error) {
-      lastFail = {
+      state.lastFail = {
         adapter: "public",
         ok: false,
         message: error instanceof Error ? error.message : "Public adapter failed.",
@@ -95,7 +98,7 @@ async function fetchPublic(username: string): Promise<AdapterResult> {
   try {
     consider(await fetchPublicOnce("/api/instagram/public", username));
   } catch (error) {
-    lastFail = {
+    state.lastFail = {
       adapter: "public",
       ok: false,
       message: error instanceof Error ? error.message : "Public adapter failed.",
@@ -103,19 +106,19 @@ async function fetchPublic(username: string): Promise<AdapterResult> {
     };
   }
 
-  if (best?.ok) {
-    if (!hasGridMedia(best) && !extensionBridgeAvailable()) {
+  if (state.best?.ok) {
+    if (!hasGridMedia(state.best) && !extensionBridgeAvailable()) {
       return {
-        ...best,
+        ...state.best,
         message:
           "Loaded profile details without posts. Instagram often blocks the grid from this host - install the GRID helper extension, then retry.",
       };
     }
-    return best;
+    return state.best;
   }
 
   return (
-    lastFail ?? {
+    state.lastFail ?? {
       adapter: "public",
       ok: false,
       message: "Public adapter failed.",
