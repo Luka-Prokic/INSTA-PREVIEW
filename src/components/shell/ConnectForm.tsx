@@ -31,6 +31,7 @@ export function ConnectForm({
   const [showToken, setShowToken] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [cardHeight, setCardHeight] = useState<number | null>(null);
+  const [needsScroll, setNeedsScroll] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const onWheel = useForwardWheelScroll(scrollRef);
@@ -48,48 +49,71 @@ export function ConnectForm({
     if (!el) return;
     const header = el.querySelector("header");
     const scroll = el.querySelector("[data-modal-scroll]");
-    const prevH = el.style.height;
-    const prevMax = el.style.maxHeight;
-    el.style.height = "auto";
-    el.style.maxHeight = "none";
+    // Never touch the card's height style here — setting it to "auto" cancels CSS transitions.
     let body = 0;
     if (scroll instanceof HTMLElement) {
-      const h = scroll.style.height;
-      const f = scroll.style.flex;
-      const m = scroll.style.minHeight;
-      const o = scroll.style.overflow;
+      const snap = {
+        height: scroll.style.height,
+        flex: scroll.style.flex,
+        minHeight: scroll.style.minHeight,
+        maxHeight: scroll.style.maxHeight,
+        overflow: scroll.style.overflow,
+      };
       scroll.style.height = "auto";
       scroll.style.flex = "0 0 auto";
-      scroll.style.minHeight = "0";
+      scroll.style.minHeight = "auto";
+      scroll.style.maxHeight = "none";
       scroll.style.overflow = "visible";
       body = scroll.scrollHeight;
-      scroll.style.height = h;
-      scroll.style.flex = f;
-      scroll.style.minHeight = m;
-      scroll.style.overflow = o;
+      scroll.style.height = snap.height;
+      scroll.style.flex = snap.flex;
+      scroll.style.minHeight = snap.minHeight;
+      scroll.style.maxHeight = snap.maxHeight;
+      scroll.style.overflow = snap.overflow;
     } else {
       body = el.scrollHeight;
     }
     const head = header instanceof HTMLElement ? header.offsetHeight : 0;
-    el.style.height = prevH;
-    el.style.maxHeight = prevMax;
+    const cs = getComputedStyle(el);
+    const borderY = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
     const max = Math.min(Math.round(window.innerHeight * 0.9), 48 * 16);
-    const next = Math.max(1, Math.ceil(Math.min(head + body, max)));
+    const total = head + body + borderY;
+    setNeedsScroll(total > max);
+    const next = Math.max(1, Math.ceil(Math.min(total, max)));
     setCardHeight((prev) => (prev === next ? prev : next));
   }, []);
 
+  // Lock height on mount before paint.
   useLayoutEffect(() => {
     measure();
-  }, [measure, error, showToken, advancedOpen, busy, canLoad]);
+  }, [measure]);
+
+  // Content changes: wait two frames so the previous height is painted, then tween.
+  useEffect(() => {
+    let inner = 0;
+    const outer = window.requestAnimationFrame(() => {
+      inner = window.requestAnimationFrame(() => measure());
+    });
+    return () => {
+      window.cancelAnimationFrame(outer);
+      window.cancelAnimationFrame(inner);
+    };
+  }, [advancedOpen, error, showToken, busy, canLoad, measure]);
 
   useEffect(() => {
-    const el = cardRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => measure());
-    ro.observe(el);
-    const scroll = el.querySelector("[data-modal-scroll]");
-    if (scroll) ro.observe(scroll);
-    return () => ro.disconnect();
+    const scroll = scrollRef.current;
+    if (!scroll || typeof ResizeObserver === "undefined") return;
+    let raf = 0;
+    // Observe only the body — observing the card itself retriggers on every tween frame.
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => measure());
+    });
+    ro.observe(scroll);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
   }, [measure]);
 
   useEffect(() => {
@@ -133,7 +157,12 @@ export function ConnectForm({
         </div>
       </header>
 
-      <div ref={scrollRef} className={shell.modalPad} data-modal-scroll>
+      <div
+        ref={scrollRef}
+        className={shell.modalPad}
+        data-modal-scroll
+        data-scroll={needsScroll || undefined}
+      >
         <form
           id="connect-form"
           className={styles.form}
@@ -142,31 +171,39 @@ export function ConnectForm({
             submit();
           }}
         >
-          <label className={shell.field}>
-            @
-            <input
-              id="ig-username"
-              name="username"
-              autoComplete="username"
-              placeholder="username"
-              value={usernameInput}
-              onChange={(e) => setUsernameInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key !== "Enter") return;
-                e.preventDefault();
-                submit();
-              }}
-              disabled={busy}
-              autoFocus={variant === "dialog"}
-            />
+          <label className={shell.field} htmlFor="ig-username">
+            <span className={styles.handle} data-disabled={busy || undefined}>
+              <span className={styles.handleAt} aria-hidden>
+                @
+              </span>
+              <input
+                id="ig-username"
+                name="username"
+                className={styles.handleInput}
+                autoComplete="username"
+                placeholder="username"
+                value={usernameInput}
+                onChange={(e) => setUsernameInput(e.target.value.replace(/^@+/, ""))}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  submit();
+                }}
+                disabled={busy}
+                autoFocus={variant === "dialog"}
+              />
+            </span>
           </label>
 
           <details
             className={styles.advanced}
-            open={advancedOpen || undefined}
+            open={advancedOpen}
             onToggle={(e) => setAdvancedOpen((e.target as HTMLDetailsElement).open)}
           >
-            <summary>Advanced</summary>
+            <summary>
+              Advanced
+              <IonIcon name={advancedOpen ? "chevron-up-outline" : "chevron-down-outline"} />
+            </summary>
             <div className={styles.advancedBody}>
               <label className={shell.field}>
                 Access token

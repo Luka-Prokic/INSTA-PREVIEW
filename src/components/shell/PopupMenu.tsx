@@ -44,19 +44,29 @@ export function PopupMenu({
   const presence = usePresence(open, 420);
   const [menuHeight, setMenuHeight] = useState<number | null>(null);
   const [heightReady, setHeightReady] = useState(false);
+  const [needsScroll, setNeedsScroll] = useState(false);
 
   const measureHeight = useCallback(() => {
     const inner = innerRef.current;
+    const menu = menuRef.current;
     if (!inner) return;
     const next = Math.ceil(inner.scrollHeight);
     const max = Math.round(Math.min(window.innerHeight * 0.7, 28 * 16));
-    setMenuHeight(Math.min(next, max));
+    let borderY = 0;
+    if (menu) {
+      const cs = getComputedStyle(menu);
+      borderY = (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+    }
+    const total = next + borderY;
+    setNeedsScroll(total > max);
+    setMenuHeight(Math.min(total, max));
   }, []);
 
   useLayoutEffect(() => {
     if (!presence.mounted) {
       setMenuHeight(null);
       setHeightReady(false);
+      setNeedsScroll(false);
       return;
     }
     measureHeight();
@@ -113,6 +123,7 @@ export function PopupMenu({
         data-origin={origin}
         data-ready={heightReady || undefined}
         data-closing={presence.closing || undefined}
+        data-scroll={needsScroll || undefined}
         style={{
           ...(menuHeight ? { height: menuHeight } : null),
           ...(width != null ? { width } : null),

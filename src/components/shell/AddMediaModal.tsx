@@ -193,7 +193,7 @@ export function AddMediaModal({
           </div>
         </header>
 
-        <div ref={scrollRef} className={shell.modalPad} data-modal-scroll>
+        <div ref={scrollRef} className={shell.modalPad} data-modal-scroll data-scroll>
           <div className={`${shell.modalBody} ${styles.mediaField}`}>
             {!previewUrl ?
               <button

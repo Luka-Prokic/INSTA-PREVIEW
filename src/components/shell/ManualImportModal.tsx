@@ -410,7 +410,7 @@ export function ManualImportModal({
           </div>
         </header>
 
-        <div ref={scrollRef} className={shell.modalPad} data-modal-scroll>
+        <div ref={scrollRef} className={shell.modalPad} data-modal-scroll data-scroll>
           <div className={shell.modalBody}>
             <section className={shell.modalSection}>
               <p className={shell.modalSectionTitle}>Profile</p>

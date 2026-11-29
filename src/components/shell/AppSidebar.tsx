@@ -7,6 +7,7 @@ import { ManualImportModal } from "./ManualImportModal";
 import { useMediaIntake } from "./MediaIntake";
 import { AddPostIcon, MenuEqualsIcon } from "./PlanIcons";
 import { FlipToggle } from "./FlipToggle";
+import { GridMark } from "./GridMark";
 import { PhoneControls } from "./PhoneControls";
 import { PlannedList } from "./PlannedList";
 import { SettingsCards } from "./SettingsCards";
@@ -82,7 +83,10 @@ export function AppSidebar() {
 
         <div className={sideStyles.inner} aria-hidden={!sidebarOpen || undefined} inert={!sidebarOpen || undefined}>
           <div className={sideStyles.brand}>
-            <p className={sideStyles.brandTitle}>GRID</p>
+            <div className={sideStyles.brandLockup}>
+              <GridMark className={sideStyles.brandMark} />
+              <p className={sideStyles.brandTitle}>GRID</p>
+            </div>
             <button type="button" className={styles.iconBtn} aria-label="Collapse sidebar" onClick={() => setSidebarOpen(false)}>
               <IonIcon name="chevron-back-outline" />
             </button>
