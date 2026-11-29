@@ -35,15 +35,14 @@ export function FlipToggle({
 
   const onClick = (event: MouseEvent<HTMLButtonElement>) => {
     if (count <= 2) {
-      const next = index === 0 ? 1 : 0;
-      onChange(options[next].value);
+      const next = options[index === 0 ? 1 : 0];
+      if (next) onChange(next.value);
       return;
     }
     const rect = event.currentTarget.getBoundingClientRect();
     const x = event.clientX - rect.left;
-    const next = Math.min(count - 1, Math.max(0, Math.floor((x / rect.width) * count)));
-    const option = options[next];
-    if (option && option.value !== value) onChange(option.value);
+    const next = options[Math.min(count - 1, Math.max(0, Math.floor((x / rect.width) * count)))];
+    if (next && next.value !== value) onChange(next.value);
   };
 
   return (
