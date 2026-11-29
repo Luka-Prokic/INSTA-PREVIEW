@@ -232,8 +232,8 @@ export function ConnectForm({
       <button
         type="button"
         className={styles.blankLink}
-        disabled={busy || !usernameInput.trim()}
-        onClick={() => void startBlankProfile(usernameInput)}
+        disabled={busy}
+        onClick={() => void startBlankProfile(usernameInput.trim() || "username")}
       >
         Blank grid
       </button>

@@ -69,7 +69,8 @@
 }
 
 .sheet[data-size="tall"] {
-  max-height: min(92dvh, 52rem);
+  max-height: 75dvh;
+  min-height: 75dvh;
 }
 
 .sheet[data-size="fullscreen"] {
@@ -222,8 +223,22 @@
   pointer-events: none;
 }
 
-.root[data-closing] .backdrop {
+.root[data-closing]:not([data-drag-out]) .backdrop {
   animation: backdropOut 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Drag-dismiss: fade from the current drag-dimmed scrim, no snap to full opacity */
+.root[data-closing][data-drag-out] .backdrop {
+  animation: none;
+  transition:
+    opacity 380ms cubic-bezier(0.32, 0.05, 0.2, 1),
+    background 380ms cubic-bezier(0.32, 0.05, 0.2, 1),
+    backdrop-filter 380ms cubic-bezier(0.32, 0.05, 0.2, 1),
+    -webkit-backdrop-filter 380ms cubic-bezier(0.32, 0.05, 0.2, 1);
+  opacity: 0;
+  background: rgba(0, 0, 0, 0);
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
 }
 
 /* Default exit when dismissed via backdrop / Escape (no active drag offset) */
@@ -234,7 +249,7 @@
 
 /* Drag-dismiss keeps the inline transform animation already in progress */
 .root[data-closing][data-drag-out] .motion {
-  animation: none;
+  animation: none !important;
 }
 
 @keyframes backdropIn {

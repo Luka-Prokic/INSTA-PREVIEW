@@ -295,13 +295,29 @@
 .username {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   min-width: 0;
   flex: 1 1 auto;
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  line-height: 1.1;
+  line-height: 1;
+}
+
+.topBar[data-ig-nav] .username {
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.topBack {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  margin-inline-start: -6px;
+  line-height: 0;
+  color: inherit;
 }
 
 .usernameText {
@@ -309,6 +325,45 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
+  line-height: 1;
+}
+
+.verified {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  line-height: 0;
+  /* Optical nudge: SVG glyph sits high vs Latin caps/x-height */
+  transform: translateY(1px);
+}
+
+.verified svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+/* Match sidebar brand; replaces + / menu on the mobile app shell. */
+.brandBtn {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 400 28px/1 var(--font-bartle), var(--font-display), var(--font-sans);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.brandBtn:active {
+  opacity: 0.55;
 }
 
 .topActions {

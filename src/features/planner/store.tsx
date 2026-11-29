@@ -398,11 +398,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const startBlankProfile = useCallback(
     async (usernameRaw: string) => {
-      const username = normalizeUsername(usernameRaw);
-      if (!username) {
-        store.set({ error: "Enter a valid Instagram username.", status: "error" });
-        return;
-      }
+      const username = normalizeUsername(usernameRaw) || "username";
       const existing = await loadWorkspace(username);
       const manual = existing?.manual ?? {};
       const planned = existing?.planned ?? [];

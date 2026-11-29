@@ -2,7 +2,8 @@
 
 import {
   DndContext,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCenter,
   pointerWithin,
   useDroppable,
@@ -31,7 +32,9 @@ import {
   useState,
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { useIsCompact } from "@/hooks/useIsCompact";
 import { AddPostIcon, RemoveIcon, TrashIcon } from "./PlanIcons";
 import { BottomSheet } from "./BottomSheet";
@@ -41,6 +44,75 @@ import styles from "./PlannedList.module.css";
 import shell from "./Shell.module.css";
 
 const RAIL_TRASH_ID = "__rail-trash__";
+/** Must match TouchSensor activationConstraint.delay. */
+const LONG_PRESS_MS = 320;
+const LONG_PRESS_TOLERANCE = 8;
+
+/** Arm reorder jiggle when hold completes — before any drag movement. */
+function useLongPressArm(
+  id: string,
+  onArm: (id: string) => void,
+  onCancel: (id: string) => void,
+) {
+  const timerRef = useRef(0);
+  const originRef = useRef<{ x: number; y: number } | null>(null);
+  const armedRef = useRef(false);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  const onPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLElement>) => {
+      if (event.button !== 0) return;
+      armedRef.current = false;
+      originRef.current = { x: event.clientX, y: event.clientY };
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+
+      const teardown = () => {
+        if (timerRef.current) {
+          window.clearTimeout(timerRef.current);
+          timerRef.current = 0;
+        }
+        originRef.current = null;
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onUp);
+        const wasArmed = armedRef.current;
+        armedRef.current = false;
+        // After arm, movement belongs to DnD — cancel on release only if drag never started.
+        if (wasArmed) onCancel(id);
+      };
+
+      timerRef.current = window.setTimeout(() => {
+        timerRef.current = 0;
+        armedRef.current = true;
+        onArm(id);
+      }, LONG_PRESS_MS);
+
+      const onMove = (ev: PointerEvent) => {
+        if (armedRef.current) return;
+        const origin = originRef.current;
+        if (!origin) return;
+        if (Math.hypot(ev.clientX - origin.x, ev.clientY - origin.y) > LONG_PRESS_TOLERANCE) {
+          teardown();
+        }
+      };
+
+      const onUp = () => teardown();
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+    },
+    [id, onArm, onCancel],
+  );
+
+  return { onPointerDown };
+}
 
 const railCollision: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
@@ -81,26 +153,38 @@ function statusLabel(item: GridItem) {
 function SortableRow({
   item,
   menuOpen,
+  armed,
   onOpenMenu,
+  onLongPressArm,
+  onLongPressCancel,
 }: {
   item: GridItem;
   menuOpen: boolean;
+  armed: boolean;
   onOpenMenu: (id: string, rect: DOMRect) => void;
+  onLongPressArm: (id: string) => void;
+  onLongPressCancel: (id: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
   });
+  const { onPointerDown: onLongPressDown } = useLongPressArm(
+    item.id,
+    onLongPressArm,
+    onLongPressCancel,
+  );
   const type = kindLabel(item.kind);
   const status = statusLabel(item);
+  const lifted = isDragging || armed;
   const style: CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.7 : 1,
-    zIndex: isDragging ? 2 : undefined,
+    zIndex: lifted ? 2 : undefined,
   };
 
   const onClick = (event: ReactMouseEvent<HTMLElement>) => {
-    if (isDragging) return;
+    if (isDragging || armed) return;
     onOpenMenu(item.id, event.currentTarget.getBoundingClientRect());
   };
 
@@ -109,43 +193,69 @@ function SortableRow({
       ref={setNodeRef}
       style={style}
       className={styles.itemWrap}
-      data-dragging={isDragging || undefined}
+      data-dragging={lifted || undefined}
       {...attributes}
       {...listeners}
+      onPointerDown={(event) => {
+        onLongPressDown(event);
+        listeners?.onPointerDown?.(event as never);
+      }}
       onClick={onClick}
     >
-      <div
-        className={styles.item}
-        data-active={menuOpen || undefined}
-        data-planned={item.source === "planned" || undefined}
-        role="button"
-        tabIndex={-1}
-        aria-haspopup="menu"
-        aria-expanded={menuOpen}
-        aria-label={`${type}, ${status}, options`}
-      >
-        <SharedImage image={item.image} alt="" className={styles.thumb} />
-        <div className={styles.meta}>
-          <span className={styles.name}>{type}</span>
-          <span className={styles.status} data-planned={item.source === "planned" || undefined}>
-            {status}
-          </span>
+      <div className={styles.jiggleTilt}>
+        <div className={styles.jiggleX}>
+          <div className={styles.jiggleY}>
+            <div
+              className={styles.item}
+              data-active={menuOpen || undefined}
+              data-planned={item.source === "planned" || undefined}
+              role="button"
+              tabIndex={-1}
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label={`${type}, ${status}, options`}
+            >
+              <SharedImage image={item.image} alt="" className={styles.thumb} />
+              <div className={styles.meta}>
+                <span className={styles.name}>{type}</span>
+                <span className={styles.status} data-planned={item.source === "planned" || undefined}>
+                  {status}
+                </span>
+              </div>
+              <IonIcon name="ellipsis-horizontal-outline" />
+            </div>
+          </div>
         </div>
-        <IonIcon name="ellipsis-horizontal-outline" />
       </div>
     </li>
   );
 }
 
-function SortableRailTile({ item }: { item: GridItem }) {
+function SortableRailTile({
+  item,
+  armed,
+  onLongPressArm,
+  onLongPressCancel,
+}: {
+  item: GridItem;
+  armed: boolean;
+  onLongPressArm: (id: string) => void;
+  onLongPressCancel: (id: string) => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
   });
+  const { onPointerDown: onLongPressDown } = useLongPressArm(
+    item.id,
+    onLongPressArm,
+    onLongPressCancel,
+  );
+  const lifted = isDragging || armed;
   const style = {
     transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined,
     transition,
     opacity: isDragging ? 0.85 : 1,
-    zIndex: isDragging ? 2 : undefined,
+    zIndex: lifted ? 2 : undefined,
   };
 
   return (
@@ -153,18 +263,28 @@ function SortableRailTile({ item }: { item: GridItem }) {
       ref={setNodeRef}
       style={style}
       className={styles.railItem}
-      data-dragging={isDragging || undefined}
+      data-dragging={lifted || undefined}
       {...attributes}
       {...listeners}
+      onPointerDown={(event) => {
+        onLongPressDown(event);
+        listeners?.onPointerDown?.(event as never);
+      }}
     >
-      <SharedImage image={item.image} alt="" className={styles.railThumb} />
-      {item.pinned ?
-        <span className={styles.railPin} aria-hidden />
-      : item.kind === "reel" || item.kind === "video" ?
-        <span className={styles.railBadge} aria-hidden />
-      : item.kind === "carousel" ?
-        <span className={styles.railLayers} aria-hidden />
-      : null}
+      <div className={styles.jiggleTilt}>
+        <div className={styles.jiggleX}>
+          <div className={styles.jiggleY}>
+            <SharedImage image={item.image} alt="" className={styles.railThumb} />
+            {item.pinned ?
+              <span className={styles.railPin} aria-hidden />
+            : item.kind === "reel" || item.kind === "video" ?
+              <span className={styles.railBadge} aria-hidden />
+            : item.kind === "carousel" ?
+              <span className={styles.railLayers} aria-hidden />
+            : null}
+          </div>
+        </div>
+      </div>
     </li>
   );
 }
@@ -327,14 +447,44 @@ export function PlannedList({
   onAdd?: () => void;
 }) {
   const { planned, snapshot, gridOrder, reorderGrid, removeGridItem } = useWorkspace();
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
+  // Mouse: short drag distance. Touch: long-press so vertical scroll still works.
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: LONG_PRESS_MS, tolerance: LONG_PRESS_TOLERANCE },
+    }),
+  );
   const items = mergeGrid(snapshot?.fields.media.value, planned, "posts", gridOrder);
   const [menu, setMenu] = useState<MenuState | null>(null);
   /** Kept after close so BottomSheet / PopupMenu can finish their exit animation. */
   const [menuItem, setMenuItem] = useState<GridItem | null>(null);
-  const [railDragging, setRailDragging] = useState(false);
+  /** Reorder jiggle — armed on long-press, kept through drag. */
+  const [jiggle, setJiggle] = useState(false);
+  const [armedId, setArmedId] = useState<string | null>(null);
+  const dragActiveRef = useRef(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const skipClick = useRef(false);
+
+  const armLongPress = useCallback((id: string) => {
+    flushSync(() => {
+      setJiggle(true);
+      setArmedId(id);
+    });
+    try {
+      navigator.vibrate?.(12);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const cancelLongPress = useCallback((id: string) => {
+    // Let onDragStart win if activation lands in the same frame as pointerup.
+    window.requestAnimationFrame(() => {
+      if (dragActiveRef.current) return;
+      setJiggle(false);
+      setArmedId((cur) => (cur === id ? null : cur));
+    });
+  }, []);
 
   useEffect(() => {
     if (!menu) return;
@@ -378,21 +528,26 @@ export function PlannedList({
     return <p className={shell.muted}>No content yet. Connect a profile or add a post.</p>;
   }
 
-  const onDragStart = (_event: DragStartEvent) => {
+  const onDragStart = (event: DragStartEvent) => {
     skipClick.current = true;
     setMenu(null);
-    if (variant === "rail") {
-      setPendingDeleteId(null);
-      setRailDragging(true);
-    }
+    dragActiveRef.current = true;
+    flushSync(() => {
+      setJiggle(true);
+      setArmedId(String(event.active.id));
+      if (variant === "rail") setPendingDeleteId(null);
+    });
   };
 
   const onDragEnd = (event: DragEndEvent) => {
+    // Touch synthesizes a click after drag ends - hold the guard briefly.
     skipClick.current = true;
     window.setTimeout(() => {
       skipClick.current = false;
-    }, 0);
-    setRailDragging(false);
+    }, 400);
+    dragActiveRef.current = false;
+    setJiggle(false);
+    setArmedId(null);
 
     const { active, over } = event;
     if (!over) return;
@@ -429,8 +584,10 @@ export function PlannedList({
     skipClick.current = true;
     window.setTimeout(() => {
       skipClick.current = false;
-    }, 0);
-    setRailDragging(false);
+    }, 400);
+    dragActiveRef.current = false;
+    setJiggle(false);
+    setArmedId(null);
   };
 
   return (
@@ -448,25 +605,42 @@ export function PlannedList({
               {onAdd ?
                 <RailAddTrash
                   onAdd={onAdd}
-                  dragging={railDragging}
+                  dragging={jiggle}
                   pendingId={pendingDeleteId}
                   onConfirmRemove={confirmPending}
                   onClearPending={clearPending}
                 />
               : null}
-              <ul className={styles.railList} aria-label="Content order">
+              <ul
+                className={styles.railList}
+                aria-label="Content order"
+                data-jiggle={jiggle || undefined}
+              >
                 {items.map((item) => (
-                  <SortableRailTile key={item.id} item={item} />
+                  <SortableRailTile
+                    key={item.id}
+                    item={item}
+                    armed={armedId === item.id}
+                    onLongPressArm={armLongPress}
+                    onLongPressCancel={cancelLongPress}
+                  />
                 ))}
               </ul>
             </div>
-          : <ul className={styles.list} aria-label="Content order">
+          : <ul
+              className={styles.list}
+              aria-label="Content order"
+              data-jiggle={jiggle || undefined}
+            >
               {items.map((item) => (
                 <SortableRow
                   key={item.id}
                   item={item}
                   menuOpen={menu?.id === item.id}
+                  armed={armedId === item.id}
                   onOpenMenu={openMenu}
+                  onLongPressArm={armLongPress}
+                  onLongPressCancel={cancelLongPress}
                 />
               ))}
             </ul>

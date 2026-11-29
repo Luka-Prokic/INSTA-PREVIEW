@@ -144,7 +144,42 @@ export function PinIcon(props: IconProps) {
   );
 }
 
-export function VerifiedBadge({ size = 14 }: { size?: number }) {
+export function VerifiedBadge({
+  size = 14,
+  ghost = false,
+}: {
+  size?: number;
+  /** Muted outline badge when the profile isn’t verified. */
+  ghost?: boolean;
+}) {
+  if (ghost) {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 40 40"
+        aria-hidden
+        className="igVerifiedGhost"
+      >
+        <path
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.25"
+          opacity="0.35"
+          d="M19.998 3.094 14.638 0l-2.972 5.15H5.432v6.354L0 14.64 3.094 20 0 25.359l5.432 3.137v5.905h6.234L14.638 40l5.36-3.094L25.358 40l3.137-5.6h6.217v-6.05L40 25.359 36.905 20 40 14.641l-5.288-3.136V5.15h-6.217L25.358 0z"
+        />
+        <path
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.25"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          opacity="0.35"
+          d="m13.4 20.2 4.2 4.2 9-9"
+        />
+      </svg>
+    );
+  }
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" aria-label="Verified" role="img">
       <path

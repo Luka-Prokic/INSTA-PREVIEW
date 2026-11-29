@@ -14,10 +14,11 @@ import {
 } from "../devices";
 import { Highlights } from "../Highlights";
 import {
+  BackIcon,
   ChevronDownIcon,
   CreateIcon,
   HomeIcon,
-  MenuEqualsIcon,
+  MoreHorizontalIcon,
   ReelsIcon,
   SearchIcon,
   VerifiedBadge,
@@ -43,6 +44,7 @@ function ProfileChrome({
   showStatusBar,
   onOpenMenu,
   gridOrder = null,
+  showBrand = false,
 }: {
   snapshot: ProfileSnapshot;
   planned: PlannedItem[];
@@ -55,6 +57,8 @@ function ProfileChrome({
   showStatusBar: boolean;
   onOpenMenu?: () => void;
   gridOrder?: string[] | null;
+  /** Mobile app shell: brand mark. Device/viewport previews leave this empty. */
+  showBrand?: boolean;
 }) {
   const f = snapshot.fields;
   const items = mergeGrid(f.media.value, planned, tab, gridOrder);
@@ -68,29 +72,40 @@ function ProfileChrome({
     <>
       {showStatusBar ? <StatusBar height={statusBarH} face={face} /> : null}
 
-      <div className={styles.topBar}>
-        <span className={styles.username}>
-          <span className={styles.usernameText}>{snapshot.username}</span>
-          {f.verified.value ? <VerifiedBadge size={14} /> : null}
-          <ChevronDownIcon />
-        </span>
-        <div className={styles.topActions}>
-          <span className={styles.topAction} aria-hidden>
-            <CreateIcon size={24} />
-          </span>
-          {onOpenMenu ?
+      <div className={styles.topBar} data-ig-nav={!showBrand || undefined}>
+        {showBrand ?
+          <>
+            <span className={styles.username}>
+              <span className={styles.usernameText}>{snapshot.username}</span>
+              <span className={styles.verified}>
+                <VerifiedBadge size={14} ghost={!f.verified.value} />
+              </span>
+            </span>
             <button
               type="button"
-              className={styles.menuBtn}
+              className={styles.brandBtn}
               aria-label="Open menu"
               onClick={onOpenMenu}
             >
-              <MenuEqualsIcon size={24} />
+              GRID
             </button>
-          : <span className={styles.topAction} aria-hidden>
-              <MenuEqualsIcon size={24} />
-            </span>}
-        </div>
+          </>
+        : <>
+            <span className={styles.username}>
+              <span className={styles.topBack} aria-hidden>
+                <BackIcon size={24} />
+              </span>
+              <span className={styles.usernameText}>{snapshot.username}</span>
+              <span className={styles.verified}>
+                <VerifiedBadge size={14} ghost={!f.verified.value} />
+              </span>
+            </span>
+            <div className={styles.topActions}>
+              <span className={styles.topAction} aria-hidden>
+                <MoreHorizontalIcon size={24} />
+              </span>
+            </div>
+          </>}
       </div>
 
       <div className={styles.body} data-capture-feed>
@@ -254,6 +269,7 @@ export function MobileProfile({
       showStatusBar={!isApp}
       onOpenMenu={onOpenMenu}
       gridOrder={gridOrder}
+      showBrand={isApp}
     />
   );
 

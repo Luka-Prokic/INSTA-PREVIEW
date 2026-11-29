@@ -20,6 +20,13 @@
   width: 100%;
   cursor: grab;
   touch-action: pan-y;
+  /* Same displacement; shorter cycle periods. Axes stay incommensurate. */
+  --jiggle-tilt-ms: 200ms;
+  --jiggle-tilt-delay: -55ms;
+  --jiggle-x-ms: 270ms;
+  --jiggle-x-delay: -140ms;
+  --jiggle-y-ms: 330ms;
+  --jiggle-y-delay: -25ms;
 }
 
 .itemWrap + .itemWrap .item {
@@ -29,6 +36,179 @@
 .itemWrap:active,
 .itemWrap[data-dragging] {
   cursor: grabbing;
+}
+
+/* Lifted “held long enough” cue on the active row. */
+.itemWrap[data-dragging] .item {
+  background: color-mix(in srgb, var(--color-ink) 10%, transparent);
+  transform: scale(1.03);
+  transition:
+    transform 90ms cubic-bezier(0.25, 1.06, 0.35, 1),
+    background 90ms ease;
+}
+
+.jiggleTilt,
+.jiggleX,
+.jiggleY {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.railItem .jiggleTilt,
+.railItem .jiggleX,
+.railItem .jiggleY {
+  width: 100%;
+  height: 100%;
+}
+
+.railItem .jiggleY {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+/* iOS-style reorder jiggle: three independent transform threads per item. */
+.list[data-jiggle] .itemWrap:not([data-dragging]) .jiggleTilt,
+.railList[data-jiggle] .railItem:not([data-dragging]) .jiggleTilt {
+  animation: jiggleTilt var(--jiggle-tilt-ms) ease-in-out var(--jiggle-tilt-delay) infinite alternate;
+  will-change: transform;
+}
+
+.list[data-jiggle] .itemWrap:not([data-dragging]) .jiggleX,
+.railList[data-jiggle] .railItem:not([data-dragging]) .jiggleX {
+  animation: jiggleX var(--jiggle-x-ms) ease-in-out var(--jiggle-x-delay) infinite alternate;
+  will-change: transform;
+}
+
+.list[data-jiggle] .itemWrap:not([data-dragging]) .jiggleY,
+.railList[data-jiggle] .railItem:not([data-dragging]) .jiggleY {
+  animation: jiggleY var(--jiggle-y-ms) ease-in-out var(--jiggle-y-delay) infinite alternate;
+  will-change: transform;
+}
+
+@keyframes jiggleTilt {
+  from {
+    transform: rotate(-1.6deg);
+  }
+  to {
+    transform: rotate(1.6deg);
+  }
+}
+
+@keyframes jiggleX {
+  from {
+    transform: translateX(-2px);
+  }
+  to {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes jiggleY {
+  from {
+    transform: translateY(-1.75px);
+  }
+  to {
+    transform: translateY(1.75px);
+  }
+}
+
+/*
+ * Per row: tilt / x / y keep incommensurate durations + distinct phase offsets.
+ * Across rows: seeds are shuffled so neighbors don’t share the same triad.
+ */
+.itemWrap:nth-child(8n + 1),
+.railItem:nth-child(8n + 1) {
+  --jiggle-tilt-ms: 190ms;
+  --jiggle-tilt-delay: -25ms;
+  --jiggle-x-ms: 300ms;
+  --jiggle-x-delay: -170ms;
+  --jiggle-y-ms: 250ms;
+  --jiggle-y-delay: -95ms;
+}
+
+.itemWrap:nth-child(8n + 2),
+.railItem:nth-child(8n + 2) {
+  --jiggle-tilt-ms: 230ms;
+  --jiggle-tilt-delay: -130ms;
+  --jiggle-x-ms: 255ms;
+  --jiggle-x-delay: -20ms;
+  --jiggle-y-ms: 340ms;
+  --jiggle-y-delay: -200ms;
+}
+
+.itemWrap:nth-child(8n + 3),
+.railItem:nth-child(8n + 3) {
+  --jiggle-tilt-ms: 205ms;
+  --jiggle-tilt-delay: -5ms;
+  --jiggle-x-ms: 325ms;
+  --jiggle-x-delay: -230ms;
+  --jiggle-y-ms: 240ms;
+  --jiggle-y-delay: -75ms;
+}
+
+.itemWrap:nth-child(8n + 4),
+.railItem:nth-child(8n + 4) {
+  --jiggle-tilt-ms: 245ms;
+  --jiggle-tilt-delay: -155ms;
+  --jiggle-x-ms: 220ms;
+  --jiggle-x-delay: -55ms;
+  --jiggle-y-ms: 310ms;
+  --jiggle-y-delay: -245ms;
+}
+
+.itemWrap:nth-child(8n + 5),
+.railItem:nth-child(8n + 5) {
+  --jiggle-tilt-ms: 180ms;
+  --jiggle-tilt-delay: -100ms;
+  --jiggle-x-ms: 285ms;
+  --jiggle-x-delay: -210ms;
+  --jiggle-y-ms: 360ms;
+  --jiggle-y-delay: -35ms;
+}
+
+.itemWrap:nth-child(8n + 6),
+.railItem:nth-child(8n + 6) {
+  --jiggle-tilt-ms: 215ms;
+  --jiggle-tilt-delay: -195ms;
+  --jiggle-x-ms: 315ms;
+  --jiggle-x-delay: -45ms;
+  --jiggle-y-ms: 260ms;
+  --jiggle-y-delay: -145ms;
+}
+
+.itemWrap:nth-child(8n + 7),
+.railItem:nth-child(8n + 7) {
+  --jiggle-tilt-ms: 210ms;
+  --jiggle-tilt-delay: -70ms;
+  --jiggle-x-ms: 235ms;
+  --jiggle-x-delay: -150ms;
+  --jiggle-y-ms: 335ms;
+  --jiggle-y-delay: -225ms;
+}
+
+.itemWrap:nth-child(8n + 8),
+.railItem:nth-child(8n + 8) {
+  --jiggle-tilt-ms: 240ms;
+  --jiggle-tilt-delay: -175ms;
+  --jiggle-x-ms: 275ms;
+  --jiggle-x-delay: -40ms;
+  --jiggle-y-ms: 295ms;
+  --jiggle-y-delay: -110ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .list[data-jiggle] .itemWrap:not([data-dragging]) .jiggleTilt,
+  .list[data-jiggle] .itemWrap:not([data-dragging]) .jiggleX,
+  .list[data-jiggle] .itemWrap:not([data-dragging]) .jiggleY,
+  .railList[data-jiggle] .railItem:not([data-dragging]) .jiggleTilt,
+  .railList[data-jiggle] .railItem:not([data-dragging]) .jiggleX,
+  .railList[data-jiggle] .railItem:not([data-dragging]) .jiggleY {
+    animation: none;
+  }
 }
 
 .item {
@@ -135,17 +315,33 @@
   margin: 0;
   padding: 0;
   border-radius: 10px;
-  overflow: hidden;
+  overflow: visible;
   cursor: grab;
   flex: 0 0 auto;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 10%, transparent);
-  touch-action: none;
-  will-change: transform;
+  /* pan-y until long-press activates TouchSensor */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  --jiggle-tilt-ms: 200ms;
+  --jiggle-tilt-delay: -55ms;
+  --jiggle-x-ms: 270ms;
+  --jiggle-x-delay: -140ms;
+  --jiggle-y-ms: 330ms;
+  --jiggle-y-delay: -25ms;
 }
 
 .railItem:active,
 .railItem[data-dragging] {
   cursor: grabbing;
+}
+
+.railItem[data-dragging] .jiggleY {
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 10%, transparent);
+  transform: scale(1.08);
+  transition: transform 90ms cubic-bezier(0.25, 1.06, 0.35, 1);
 }
 
 .railThumb {

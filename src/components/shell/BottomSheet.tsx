@@ -23,7 +23,7 @@ export type BottomSheetSize = "default" | "tall" | "fullscreen";
 
 function maxHeightFor(size: BottomSheetSize) {
   if (size === "fullscreen") return window.innerHeight;
-  if (size === "tall") return Math.min(window.innerHeight * 0.92, 52 * 16);
+  if (size === "tall") return Math.round(window.innerHeight * 0.75);
   return Math.min(window.innerHeight * 0.78, 36 * 16);
 }
 
@@ -68,10 +68,20 @@ export function BottomSheet({
 
   const [sheetHeight, setSheetHeight] = useState<number | null>(null);
   const [heightReady, setHeightReady] = useState(false);
+  /** Dismiss continued from a drag offset — skip the default sheetOut from y=0. */
+  const [dragOut, setDragOut] = useState(false);
+  const dragOutRef = useRef(false);
 
   useEffect(() => {
     closingRef.current = presence.closing;
   }, [presence.closing]);
+
+  useEffect(() => {
+    if (open) {
+      dragOutRef.current = false;
+      setDragOut(false);
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!presence.mounted) {
@@ -109,6 +119,12 @@ export function BottomSheet({
 
     if (size === "fullscreen") {
       applyHeight(window.innerHeight);
+      return;
+    }
+
+    // Tall sheets open at a fixed 75vh resting height (not content-shrink).
+    if (size === "tall") {
+      applyHeight(maxHeightFor("tall"));
       return;
     }
 
@@ -206,12 +222,14 @@ export function BottomSheet({
     };
   }, [presence.mounted, presence.closing, settleEnter]);
 
-  // Clear settled flag so CSS exit animation can run (inline animation:none used to block it).
+  // Default (non-drag) dismiss: clear settled so CSS sheetOut can run from open.
+  // Drag-dismiss must keep the live translate — never snap back to y=0.
   useEffect(() => {
     if (!presence.closing) return;
     const motion = motionRef.current;
     if (!motion) return;
     delete motion.dataset.settled;
+    if (dragOutRef.current) return;
     motion.style.transform = "";
     motion.style.transition = "";
   }, [presence.closing]);
@@ -239,10 +257,11 @@ export function BottomSheet({
     }
     if (root) {
       root.style.removeProperty("--sheet-drag");
-      delete root.dataset.dragOut;
       delete root.dataset.dragging;
     }
     dragY.current = 0;
+    dragOutRef.current = false;
+    setDragOut(false);
   }, []);
 
   const springBack = useCallback(() => {
@@ -266,15 +285,23 @@ export function BottomSheet({
     const sheet = sheetRef.current;
     const root = rootRef.current;
     const h = Math.max(sheet?.offsetHeight ?? 0, window.innerHeight * 0.4);
+    const from = Math.max(0, dragY.current);
+    const to = Math.max(from, h) + 56;
+
+    dragOutRef.current = true;
+    setDragOut(true);
     if (root) {
-      root.dataset.dragOut = "";
       root.style.setProperty("--sheet-drag", "1");
       delete root.dataset.dragging;
     }
     if (motion) {
       delete motion.dataset.settled;
-      motion.style.transition = "transform 400ms cubic-bezier(0.4, 0.05, 0.2, 1)";
-      motion.style.transform = `translate3d(0, ${h + 48}px, 0)`;
+      // Pin current drag offset, then ease the rest of the way off-screen.
+      motion.style.transition = "none";
+      motion.style.transform = `translate3d(0, ${from}px, 0)`;
+      void motion.offsetHeight;
+      motion.style.transition = "transform 380ms cubic-bezier(0.32, 0.05, 0.2, 1)";
+      motion.style.transform = `translate3d(0, ${to}px, 0)`;
     }
     onClose();
   }, [onClose]);
@@ -384,6 +411,7 @@ export function BottomSheet({
       ref={rootRef}
       className={styles.root}
       data-closing={presence.closing || undefined}
+      data-drag-out={dragOut || undefined}
       role="presentation"
     >
       <button
